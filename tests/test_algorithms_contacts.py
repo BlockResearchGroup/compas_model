@@ -111,7 +111,7 @@ def test_mesh_contacts_return_disconnected_regions_separately():
     assert len(contacts) == 2
     assert all(TOL.is_close(contact.size, 0.5) for contact in contacts)
     assert [contact.frame.point for contact in contacts] == [contact.frame.point for contact in repeated]
-    assert {contact.frame.point.x for contact in contacts} == {0.5, 2.5}
+    assert sorted(contact.frame.point.x for contact in contacts) == pytest.approx([0.5, 2.5])
 
 
 def test_mesh_contacts_apply_coplanarity_tolerance():
@@ -142,7 +142,7 @@ def test_contact_region_is_authoritative_and_serializable():
     assert restored.frame == Frame.worldXY()
     assert len(restored.holes) == 1
     assert TOL.is_close(restored.size, 12.0)
-    assert TOL.is_close(restored.mesh.area(), 12.0)
+    assert TOL.is_close(restored.mesh.area, 12.0)
 
 
 def test_contact_requires_a_planar_region_and_does_not_serialize_derived_mesh():
@@ -156,7 +156,7 @@ def test_contact_requires_a_planar_region_and_does_not_serialize_derived_mesh():
     contact.mesh
 
     assert contact.frame is region.frame
-    assert contact.frame.zaxis.dot(polygon.normal()) > 0
+    assert contact.frame.zaxis.dot(polygon.normal) > 0
     assert contact.__data__ == {"name": contact.name, "region": contact.region}
 
 
@@ -197,7 +197,7 @@ def test_brep_contacts_preserve_holes_and_net_area():
     assert len(contacts) == 1
     assert len(contacts[0].holes) == 1
     assert TOL.is_close(contacts[0].size, 12.0)
-    assert TOL.is_close(contacts[0].mesh.area(), 12.0)
+    assert TOL.is_close(contacts[0].mesh.area, 12.0)
 
 
 @pytest.mark.parametrize(

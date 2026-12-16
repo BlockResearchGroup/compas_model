@@ -37,7 +37,7 @@ for edge in contact_edges:
 
 for block in blocks:
     geometry = cast(Any, block.final_geometry)
-    x, y, _ = geometry.centroid()
+    x, y, _ = geometry.centroid
     quadrant = ("North" if y >= 0 else "South") + (" East" if x >= 0 else " West")
     collections[quadrant].add_element(block)
     block.treenode.attributes.update(

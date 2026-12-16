@@ -89,7 +89,7 @@ class MeshElement(Element):
         return cast(Mesh, self.final_geometry).copy()
 
     def compute_point(self) -> Point:
-        x, y, z = cast(Mesh, self.final_geometry).centroid()
+        x, y, z = cast(Mesh, self.final_geometry).centroid
         return Point(x, y, z)
 
     def compute_surface_mesh(self, meshsize_min: Optional[float] = None, meshsize_max: Optional[float] = None) -> Mesh:

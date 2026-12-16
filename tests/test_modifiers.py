@@ -5,6 +5,7 @@ from compas.data import json_loads
 from compas.geometry import Box
 from compas.geometry import Brep
 from compas.geometry import Frame
+from compas.geometry import brep_json_context
 from compas_model.elements import BrepElement
 from compas_model.elements import MeshElement
 from compas_model.modifiers import BrepDifferenceModifier
@@ -93,12 +94,17 @@ def test_empty_brep_difference_source_is_a_noop():
 
 def test_brep_difference_modifier_roundtrips_with_model():
     pytest.importorskip("compas_occ")
-    model = Model()
+    model = Model(unit="MM")
     source = model.add_element(BrepElement(Box(1, 1, 1, frame=Frame([0.75, 0, 0])).to_brep()))
     target = model.add_element(BrepElement(Box(2, 2, 2).to_brep()))
     record = model.add_modifier(source, target, BrepDifferenceModifier())
 
-    restored = json_loads(json_dumps(model))
+    # COMPAS 3 writes BReps only with declared units, and compas_occ only in millimetres.
+    with brep_json_context(units="mm"):
+        data = json_dumps(model)
+    # Reading a BRep requires the backend that rebuilds it.
+    with brep_json_context(backend="occ"):
+        restored = json_loads(data)
     restored_target = restored.element_by_guid(str(target.guid))
     restored_record = next(restored.modifier_records())
 

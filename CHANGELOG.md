@@ -93,6 +93,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Changed the dependencies from COMPAS and COMPAS Viewer development commits to
   the released `compas>=3,<4` and `compas_viewer>=3,<4`, and the workflows to
   `compas-actions` v2 by major tag.
+* Changed whole-object measurements such as `Polygon.normal`, `Mesh.area`,
+  `Mesh.volume` and `Mesh.centroid` to property access, as in COMPAS 3.0.0.
 * Strengthened distribution verification with pure-wheel tags, typing metadata,
   and a wheel rebuilt from the source distribution.
 

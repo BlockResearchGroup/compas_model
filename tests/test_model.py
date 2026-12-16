@@ -203,10 +203,10 @@ def test_geometry_evaluation_stages_are_distinct_and_cached():
     )
     model.add_modifier(source, target, TranslationModifier([0, 0, 3]))
 
-    assert target.base_geometry.centroid() == pytest.approx([0, 0, 0])
-    assert target.local_geometry.centroid() == pytest.approx([1, 0, 0])
-    assert target.model_geometry.centroid() == pytest.approx([1, 2, 0])
-    assert target.final_geometry.centroid() == pytest.approx([1, 2, 3])
+    assert target.base_geometry.centroid == pytest.approx([0, 0, 0])
+    assert target.local_geometry.centroid == pytest.approx([1, 0, 0])
+    assert target.model_geometry.centroid == pytest.approx([1, 2, 0])
+    assert target.final_geometry.centroid == pytest.approx([1, 2, 3])
     assert len({id(target.base_geometry), id(target.local_geometry), id(target.model_geometry), id(target.final_geometry)}) == 4
 
 

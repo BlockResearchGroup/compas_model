@@ -13,6 +13,7 @@ from _viewer import show_scene
 from compas.geometry import Brep
 from compas.geometry import Frame
 from compas.geometry import Polygon
+from compas.tolerance import TOL
 from compas_model.algorithms import brep_brep_contacts
 from compas_model.geometry import PlanarRegion
 from compas_model.interactions import Contact
@@ -27,7 +28,7 @@ contacts = brep_brep_contacts(source, target, minimum_area=0.01)
 assert len(contacts) == 1
 contact: Contact = contacts[0]
 assert len(contact.holes) == 1
-assert contact.size == 12.0
+assert TOL.is_close(contact.size, 12.0)
 print(f"holed interface: contacts=1, holes={len(contact.holes)}, net area={contact.size}")
 
 if "--no-viewer" not in sys.argv:
