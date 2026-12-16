@@ -88,6 +88,7 @@ jobs:
           VIRTUAL_ENV="$CONDA_PREFIX" uv run --active --no-sync pytest
           tests/test_algorithms_collision.py
           tests/test_algorithms_contacts.py
+          tests/test_basic_examples.py
           tests/test_element.py
           tests/test_geometry_brep_section.py
           tests/test_geometry_section.py

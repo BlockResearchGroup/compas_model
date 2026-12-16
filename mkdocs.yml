@@ -68,6 +68,7 @@ markdown_extensions:
   - md_in_html
   - pymdownx.blocks.caption
   - pymdownx.caret
+  - pymdownx.details
   - pymdownx.emoji:
       emoji_index: !!python/name:material.extensions.emoji.twemoji
       emoji_generator: !!python/name:material.extensions.emoji.to_svg
@@ -145,10 +146,12 @@ nav:
       - Introduction: index.md
       - Installation: installation.md
       - Tutorial: tutorial.md
+      - Concepts: concepts.md
       - Changelog: changelog.md
       - License: license.md
   - Examples:
       - Overview: examples/index.md
+      - Model Basics: examples/basics.md
       - Collision Detection: examples/collision_detection.md
       - Contact Detection: examples/contact_detection.md
       - Sections and Clips: examples/sectioning.md

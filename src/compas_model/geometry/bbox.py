@@ -57,8 +57,8 @@ def pca_box(points: Iterable[Point]) -> Box:
 
     See Also
     --------
-    - [`compas.geometry.oriented_bounding_box_numpy`][compas.geometry.oriented_bounding_box_numpy]
-    - [`compas.geometry.pca_numpy`][compas.geometry.pca_numpy]
+    - [`compas.geometry.oriented_bounding_box`][compas.geometry.oriented_bounding_box]
+    - `compas.geometry.pca`
 
     Notes
     -----
