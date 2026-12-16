@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: compas-dev/compas-actions/setup-python@5c64e6e2b576a1232d28fed47d9478ca8eb63b2d # v2 candidate
+      - uses: compas-dev/compas-actions/setup-python@v2
         with:
           python-version: ${{ matrix.python }}
           dependency-groups: dev
@@ -47,7 +47,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: compas-dev/compas-actions/setup-python@5c64e6e2b576a1232d28fed47d9478ca8eb63b2d # v2 candidate
+      - uses: compas-dev/compas-actions/setup-python@v2
         with:
           python-version: ${{ matrix.python }}
           dependency-groups: dev
@@ -61,7 +61,7 @@ jobs:
     if: "!contains(github.event.pull_request.labels.*.name, 'docs-only')"
     runs-on: ubuntu-latest
     steps:
-      - uses: compas-dev/compas-actions/ci@5c64e6e2b576a1232d28fed47d9478ca8eb63b2d # v2 candidate
+      - uses: compas-dev/compas-actions/ci@v2
         with:
           python-version: "3.12"
           management-tool: conda
@@ -71,11 +71,11 @@ jobs:
       - name: Synchronize locked Python dependencies
         shell: bash -el {0}
         run: VIRTUAL_ENV="$CONDA_PREFIX" uv sync --active --inexact --frozen --group dev --extra viz
-      - name: Install exact COMPAS OCC candidate
+      - name: Install COMPAS OCC
         shell: bash -el {0}
         run: >-
           uv pip install --python "$CONDA_PREFIX/bin/python" --no-deps
-          "compas_occ @ git+https://github.com/compas-dev/compas_occ.git@7c964e02032490e60f23e9599a7f1011dcec570d"
+          "compas_occ @ git+https://github.com/compas-dev/compas_occ.git@v1.6.0"
       - name: Verify COMPAS OCC runtime
         shell: bash -el {0}
         run: VIRTUAL_ENV="$CONDA_PREFIX" uv run --active --no-sync python -c "from OCC.Core.BRep import BRep_Tool; import compas_occ"
@@ -107,7 +107,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes libegl1
-      - uses: compas-dev/compas-actions/setup-python@5c64e6e2b576a1232d28fed47d9478ca8eb63b2d # v2 candidate
+      - uses: compas-dev/compas-actions/setup-python@v2
         with:
           python-version: "3.12"
           dependency-groups: dev
@@ -124,7 +124,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: compas-dev/compas-actions/setup-python@5c64e6e2b576a1232d28fed47d9478ca8eb63b2d # v2 candidate
+      - uses: compas-dev/compas-actions/setup-python@v2
         with:
           python-version: "3.12"
           dependency-groups: dev
@@ -144,7 +144,7 @@ jobs:
           uv venv "${RUNNER_TEMP}/wheel-env"
           uv pip install \
             --python "${RUNNER_TEMP}/wheel-env/bin/python" \
-            "compas @ git+https://github.com/compas-dev/compas.git@9f4db763d2de0dd9bcddabd29e63bb047ac20385" \
+            "compas>=3,<4" \
             "mapbox-earcut>=2,<3" \
             "numpy>=1.26" \
             "scipy>=1.11.4" \
@@ -159,7 +159,7 @@ jobs:
           uv run --project "${GITHUB_WORKSPACE}" pyright --pythonpath "${RUNNER_TEMP}/wheel-env/bin/python" installed_typing_consumer.py
           uv venv "${RUNNER_TEMP}/sdist-wheel-env"
           uv pip install --python "${RUNNER_TEMP}/sdist-wheel-env/bin/python" \
-            "compas @ git+https://github.com/compas-dev/compas.git@9f4db763d2de0dd9bcddabd29e63bb047ac20385" \
+            "compas>=3,<4" \
             "mapbox-earcut>=2,<3" \
             "numpy>=1.26" \
             "scipy>=1.11.4" \

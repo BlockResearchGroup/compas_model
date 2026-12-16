@@ -111,18 +111,18 @@ synchronize the Python project into that active environment:
 conda env create -f environment.yml
 conda activate compas-model-occ
 VIRTUAL_ENV="$CONDA_PREFIX" uv sync --active --inexact --frozen --group dev --extra viz
-uv pip install --python "$CONDA_PREFIX/bin/python" --no-deps ../compas_occ
+uv pip install --python "$CONDA_PREFIX/bin/python" --no-deps "compas_occ @ git+https://github.com/compas-dev/compas_occ.git@v1.6.0"
 VIRTUAL_ENV="$CONDA_PREFIX" uv run --active --no-sync pyright --project .github/pyright-occ.json
 ```
 
-This assumes a COMPAS OCC checkout next to the COMPAS Model checkout. Conda
-provides the native `pythonocc-core` dependency; uv overlays the Python package
-from the local checkout. CI uses the same boundary and installs COMPAS OCC from
-an exact commit instead, making the integration gate reproducible.
+Conda provides only the native `pythonocc-core` dependency. uv adds the locked
+Python dependencies of COMPAS Model and the COMPAS OCC 1.6.0 release to the
+same environment, as the CI does. To test against a local COMPAS OCC checkout,
+install `../compas_occ` instead of the release.
 
 The standard CI matrix uses only the locked core environment. Separate jobs
-verify PyPI-installed Coal and the exact COMPAS Viewer candidate. The native
-BRep job combines Conda's PythonOCC runtime with the exact COMPAS OCC candidate.
+verify PyPI-installed Coal and the locked COMPAS Viewer. The native BRep job
+uses the Conda environment above.
 
 Native BRep collision, contact conversion, sectioning, and clipping import
 COMPAS OCC only when those capabilities are requested. Therefore, COMPAS OCC

@@ -37,7 +37,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-viz = ["compas_viewer"]
+viz = ["compas_viewer>=3,<4"]
 collision = ["coal >=3.0,<4.0"]
 
 [dependency-groups]
@@ -81,9 +81,6 @@ Changelog = "https://github.com/blockresearchgroup/compas_model/blob/main/CHANGE
 Issues = "https://github.com/blockresearchgroup/compas_model/issues"
 Forum = "https://forum.compas-framework.org/"
 
-[tool.uv.sources]
-compas = { git = "https://github.com/compas-dev/compas.git", rev = "9f4db763d2de0dd9bcddabd29e63bb047ac20385" }
-compas-viewer = { git = "https://github.com/compas-dev/compas_viewer.git", rev = "ff9c36e6400ddc9cfcb541d55f4613c0479a8cd1" }
 
 # ============================================================================
 # setuptools config

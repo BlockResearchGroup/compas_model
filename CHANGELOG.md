@@ -89,7 +89,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   examples, and updated examples to current typed framework APIs.
 * Declared the direct NumPy and SciPy runtime dependencies used by COMPAS Model.
 * Changed the OCC integration environment so Conda provides PythonOCC while CI
-  overlays an exact COMPAS OCC candidate commit.
+  installs the COMPAS OCC 1.6.0 release.
+* Changed the dependencies from COMPAS and COMPAS Viewer development commits to
+  the released `compas>=3,<4` and `compas_viewer>=3,<4`, and the workflows to
+  `compas-actions` v2 by major tag.
 * Strengthened distribution verification with pure-wheel tags, typing metadata,
   and a wheel rebuilt from the source distribution.
 
