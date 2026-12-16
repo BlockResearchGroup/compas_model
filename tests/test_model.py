@@ -900,3 +900,17 @@ def test_from_data_preserves_the_subclass():
 
     assert isinstance(restored, MyModel)
     assert restored.__data__ == data
+
+
+@pytest.mark.parametrize("geometry_stage", ["model", "final"])
+def test_model_spatial_queries_skip_groups(geometry_stage):
+    model = Model()
+    group = model.add_element(Group(name="group"))
+    a = model.add_element(MeshElement(Box(1, 1, 1).to_polygonal_surface().to_mesh()), parent=group)
+    b = model.add_element(MeshElement(Box(1, 1, 1, frame=Frame([1, 0, 0])).to_polygonal_surface().to_mesh()), parent=group)
+
+    assert group.is_empty
+    assert {element for pair in model.collisions(geometry_stage=geometry_stage) for element in pair} == {a, b}
+
+    model.compute_contacts()
+    assert [(record.element_a, record.element_b) for record in model.contact_records()] in ([(str(a.guid), str(b.guid))], [(str(b.guid), str(a.guid))])

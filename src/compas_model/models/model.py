@@ -1389,7 +1389,7 @@ class Model(Datastructure):
                 return geometry.aabb
 
             bounds = model_bounds
-            elements = (element for element in self.elements() if not is_geometry_empty(element.model_geometry))
+            elements = (element for element in self.elements() if not element.is_empty and not is_geometry_empty(element.model_geometry))
         else:
             elements = (element for element in self.elements() if not element.is_empty)
         bvh = ElementBVH.from_elements(

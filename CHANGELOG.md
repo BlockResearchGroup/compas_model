@@ -44,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+* Fixed `Model.collisions`, `Model.compute_bvh` and `Model.compute_contacts` for models with groups. `Group.is_empty` is now `True`, so spatial queries skip groups instead of failing on their missing geometry.
 * Port Model and Element scene registration to stable scene objects. Viewer
   creates transient element render helpers, and ModelViewer uses Viewer
   selection and refresh while retaining its existing hierarchy and controls.
