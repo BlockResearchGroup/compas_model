@@ -889,3 +889,14 @@ def test_precise_collision_cache_is_invalidated_by_geometry_changes(monkeypatch)
     a.geometry = Box(1, 1, 1).to_polygonal_surface().to_mesh()
     assert a.is_collision(b, precision="precise")
     assert len(calls) == 6
+
+
+def test_from_data_preserves_the_subclass():
+    class MyModel(Model):
+        pass
+
+    data = MyModel().__data__
+    restored = MyModel.__from_data__(data)
+
+    assert isinstance(restored, MyModel)
+    assert restored.__data__ == data
