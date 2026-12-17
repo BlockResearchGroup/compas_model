@@ -469,7 +469,6 @@ dependencies = [
     { name = "compas" },
     { name = "mapbox-earcut" },
     { name = "numpy" },
-    { name = "scipy" },
     { name = "shapely" },
 ]
 
@@ -526,7 +525,6 @@ requires-dist = [
     { name = "compas-viewer", marker = "extra == 'viz'", specifier = ">=3,<4" },
     { name = "mapbox-earcut", specifier = ">=2,<3" },
     { name = "numpy", specifier = ">=1.26" },
-    { name = "scipy", specifier = ">=1.11.4" },
     { name = "shapely", specifier = ">=2.1" },
 ]
 provides-extras = ["viz", "collision"]

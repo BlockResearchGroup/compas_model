@@ -162,7 +162,6 @@ jobs:
             "compas>=3,<4" \
             "mapbox-earcut>=2,<3" \
             "numpy>=1.26" \
-            "scipy>=1.11.4" \
             "pyright==1.1.414" \
             "shapely>=2.1"
           uv pip install --python "${RUNNER_TEMP}/wheel-env/bin/python" --no-deps "${RUNNER_TEMP}"/dist/*.whl
@@ -177,7 +176,6 @@ jobs:
             "compas>=3,<4" \
             "mapbox-earcut>=2,<3" \
             "numpy>=1.26" \
-            "scipy>=1.11.4" \
             "shapely>=2.1"
           uv pip install --python "${RUNNER_TEMP}/sdist-wheel-env/bin/python" --no-deps "${RUNNER_TEMP}"/sdist-wheel/*.whl
           "${RUNNER_TEMP}/sdist-wheel-env/bin/python" -c "from compas_model.elements import Group; from compas_model.models import Model; model = Model(); model.add_element(Group()); assert len(list(model.elements())) == 1"

@@ -1,7 +1,7 @@
 from collections.abc import Iterable
 
 from numpy import asarray
-from scipy.linalg import svd
+from numpy.linalg import svd
 
 from compas.geometry import Box
 from compas.geometry import Frame

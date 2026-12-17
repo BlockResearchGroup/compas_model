@@ -105,6 +105,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+* Removed the direct dependency on SciPy. `pca_box` uses `numpy.linalg.svd`.
 * Removed the domain-specific `BeamElement`, `ColumnElement`, and `PlateElement` classes and their feature placeholders; domain semantics now belong in downstream packages.
 * Removed the obsolete custom KD-tree, model nearest-neighbour endpoints, and unimplemented BVH nearest-neighbour stubs; contact detection uses the model BVH.
 * Removed the custom `ElementTree` and `InteractionGraph` wrappers; `ElementNode` remains as the thin element-specific tree-node specialization.

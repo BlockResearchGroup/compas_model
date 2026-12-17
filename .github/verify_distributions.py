@@ -14,7 +14,6 @@ BASE_REQUIREMENTS = {
     "compas": SpecifierSet(">=3.0.0,<4"),
     "mapbox-earcut": SpecifierSet(">=2,<3"),
     "numpy": SpecifierSet(">=1.26"),
-    "scipy": SpecifierSet(">=1.11.4"),
     "shapely": SpecifierSet(">=2.1"),
 }
 EXTRA_REQUIREMENTS = {
