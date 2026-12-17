@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Added a Concepts page, a longer tutorial, and a landing page with an overview of the features to the documentation.
 * Added the `building.py` and `wall_openings.py` examples of the spatial hierarchy and of modifiers, with screenshots and the source of every example on the example pages.
 * Added an `--image PATH` option to the examples, which renders the scene to an image file instead of opening the viewer.
+* Added the Protocol Buffers schema of compas_model types in `compas_model/proto/model.proto`, and its serializers for compas_pb, registered through the `compas_pb.plugins` entry point. compas_pb is a development dependency only.
+* Added the `invoke proto` task, which generates the Python bindings of the schema.
 * Added the tolerance-aware `is_intersection_aabb_aabb` query.
 * Added dual-tree candidate traversal with `BVH.overlap_pairs`.
 * Added the generic `BVHObject` record for typed BVH payloads.

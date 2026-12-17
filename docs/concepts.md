@@ -191,3 +191,32 @@ with brep_json_context(units="mm"):
 with brep_json_context(backend="occ"):
     restored = json_loads(data)
 ```
+
+### Protocol Buffers
+
+compas_model owns the [Protocol Buffers](https://protobuf.dev) schema of its
+types, in `compas_model/proto/model.proto`. It defines messages for models,
+collections, elements, features, materials, interaction records, contacts,
+planar regions, and modifiers, on top of the core messages of
+[compas_pb](https://compas.dev/compas_pb). Each message mirrors the COMPAS data
+of its class.
+
+compas_pb is not a dependency of compas_model. When compas_pb is installed, it
+discovers the compas_model serializers through the `compas_pb.plugins` entry
+point, and models travel as binary messages:
+
+```python
+from compas_pb import pb_dump_bts
+from compas_pb import pb_load_bts
+
+restored = pb_load_bts(pb_dump_bts(model))
+```
+
+A subclass with no message of its own is written with the message of its
+nearest registered base class, and is read back as that base class.
+Downstream packages that subclass elements or materials register their own
+messages to keep their types.
+
+The Python bindings in `compas_model/proto` are generated with
+`invoke proto`, which uses the `protoc` that compas_pb provides. Regenerate
+them after changing the schema.

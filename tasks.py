@@ -31,3 +31,13 @@ def test(ctx):
 def docs(ctx):
     """Build the documentation in strict mode."""
     ctx.run("uv run mkdocs build --strict")
+
+
+@task
+def proto(ctx):
+    """Generate the Python bindings of the protobuf schema in `src/compas_model/proto`."""
+    from compas_pb import PROTOBUF_DEFS
+    from compas_pb.invocations import setup_protoc
+
+    protoc, _ = setup_protoc()
+    ctx.run(f'"{protoc}" --proto_path=src --proto_path="{PROTOBUF_DEFS}" --python_out=src --pyi_out=src src/compas_model/proto/model.proto')

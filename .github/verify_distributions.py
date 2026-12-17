@@ -20,6 +20,7 @@ EXTRA_REQUIREMENTS = {
     "collision": {("coal", SpecifierSet(">=3.0,<4.0"))},
     "viz": {("compas-viewer", SpecifierSet(">=3,<4"))},
 }
+PROTO_FILES = ("compas_model/proto/model.proto", "compas_model/proto/model_pb2.py", "compas_model/proto/conversions.py")
 
 
 def find_distributions(directory: Path) -> tuple[Path, Path]:
@@ -87,6 +88,8 @@ def _verify_entry_point(archive: zipfile.ZipFile) -> None:
     parser.read_string(archive.read(entry_point_names[0]).decode("utf-8"))
     if parser.get("compas.plugins", "compas_model", fallback=None) != "compas_model.plugins":
         raise ValueError("Wheel does not contain the COMPAS Model plugin entry point.")
+    if parser.get("compas_pb.plugins", "compas_model", fallback=None) != "compas_model.proto.conversions":
+        raise ValueError("Wheel does not contain the compas_pb plugin entry point.")
 
 
 def verify_wheel(wheel: Path) -> None:
@@ -95,7 +98,7 @@ def verify_wheel(wheel: Path) -> None:
 
     with zipfile.ZipFile(wheel) as archive:
         names = set(archive.namelist())
-        required = {"compas_model/__init__.py", "compas_model/plugins.py", "compas_model/py.typed"}
+        required = {"compas_model/__init__.py", "compas_model/plugins.py", "compas_model/py.typed", *PROTO_FILES}
         if not required.issubset(names):
             raise ValueError("Wheel is missing a required package file or typing marker.")
         metadata = _read_wheel_metadata(archive)
@@ -125,6 +128,7 @@ def verify_sdist(sdist: Path) -> None:
         f"{root}/src/compas_model/__init__.py",
         f"{root}/src/compas_model/plugins.py",
         f"{root}/src/compas_model/py.typed",
+        *(f"{root}/src/{name}" for name in PROTO_FILES),
     }
     if not required.issubset(names):
         raise ValueError("Source distribution is missing required project files.")
