@@ -187,8 +187,29 @@ jobs:
           path: ${{ runner.temp }}/dist/*
           if-no-files-found: error
 
+  # compas_model owns model.proto, so each release publishes the schema bundle and
+  # its bindings for C++, C#, Java, Objective-C, PHP, Ruby and TypeScript.
+  assets:
+    needs: detect
+    if: needs.detect.outputs.is-release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: compas-dev/compas-actions/release-assets@v2
+        with:
+          python-version: "3.12"
+          dependency-groups: dev
+          run-prebuild: true
+          invoke-tasks: create-class-assets
+          paths: dist/proto/*.zip
+          artifact-name: github-release-assets
+
   publish:
-    needs: [detect, prepare]
+    # The assets gate the upload: PyPI publishing cannot be undone, so a release
+    # whose assets fail stops before it.
+    needs: [detect, prepare, assets]
     if: needs.detect.outputs.is-release == 'true'
     runs-on: ubuntu-latest
     environment:
@@ -208,7 +229,7 @@ jobs:
           packages-dir: ${{ runner.temp }}/dist
 
   github-release:
-    needs: [detect, publish]
+    needs: [detect, publish, assets]
     if: needs.detect.outputs.is-release == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -222,6 +243,7 @@ jobs:
           target: ${{ github.sha }}
           release-name-prefix: COMPAS Model
           distribution-artifact-name: python-package-distributions
+          release-assets-artifact-name: github-release-assets
 
   docs:
     needs: [detect, github-release]

@@ -218,5 +218,8 @@ Downstream packages that subclass elements or materials register their own
 messages to keep their types.
 
 The Python bindings in `compas_model/proto` are generated with
-`invoke proto`, which uses the `protoc` that compas_pb provides. Regenerate
-them after changing the schema.
+`invoke generate-proto-classes`, using the `protoc` that compas_pb provides.
+Regenerate them after changing the schema; CI fails when they are out of date.
+Each release also publishes the schema, `compas_model-proto.zip`, and its
+bindings for C++, C#, Java, Objective-C, PHP, Ruby and TypeScript as
+assets of the GitHub release.

@@ -36,6 +36,25 @@ jobs:
       - run: uv run pyright --project .github/pyright-core.json
       - run: uv run pytest
 
+  protobuf:
+    if: "!contains(github.event.pull_request.labels.*.name, 'docs-only')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: compas-dev/compas-actions/setup-python@v2
+        with:
+          python-version: "3.12"
+          dependency-groups: dev
+          extras: ""
+      - name: Check that the committed Python bindings match model.proto
+        run: |
+          uv run invoke generate-proto-classes
+          git diff --exit-code -- src/compas_model/proto
+      - name: Generate the release assets
+        run: uv run invoke create-class-assets
+
   coal:
     if: "!contains(github.event.pull_request.labels.*.name, 'docs-only')"
     runs-on: ubuntu-latest
