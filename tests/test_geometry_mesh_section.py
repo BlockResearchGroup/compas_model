@@ -21,9 +21,9 @@ def test_section_and_clip_mesh_have_distinct_outputs():
     assert section.open_curves == []
     assert clip.geometry is not None
     assert clip.geometry.is_closed()
-    assert clip.geometry.volume() == pytest.approx(0.5)
+    assert clip.geometry.volume == pytest.approx(0.5)
     assert clip.section.regions[0].area == pytest.approx(1.0)
-    assert mesh.volume() == pytest.approx(1.0)
+    assert mesh.volume == pytest.approx(1.0)
 
 
 def test_intersection_mesh_plane_returns_disconnected_regions():
@@ -50,7 +50,7 @@ def test_section_mesh_preserves_hole_in_region_and_caps():
     assert result.section.regions[0].area == pytest.approx(12.0)
     assert result.geometry is not None
     assert result.geometry.is_closed()
-    assert result.geometry.volume() == pytest.approx(12.0)
+    assert result.geometry.volume == pytest.approx(12.0)
 
 
 def test_intersection_open_mesh_returns_open_curve():
@@ -79,7 +79,7 @@ def test_section_mesh_tangent_plane_returns_boundary_without_duplicate_cap():
     assert result.section.regions[0].area == pytest.approx(1.0)
     assert result.geometry is not None
     assert result.geometry.is_closed()
-    assert result.geometry.volume() == pytest.approx(1.0)
+    assert result.geometry.volume == pytest.approx(1.0)
 
 
 def test_section_mesh_coplanar_surface_has_region_but_no_retained_halfspace():
@@ -103,7 +103,7 @@ def test_clip_mesh_includes_whole_behind_geometry_snapshot():
     assert included.classification == "behind"
     assert included.geometry is not None
     mesh.transform(Translation.from_vector([0, 0, 10]))
-    assert included.geometry.centroid()[2] == pytest.approx(-2.0)
+    assert included.geometry.centroid[2] == pytest.approx(-2.0)
 
 
 def test_section_mesh_minimum_area_filters_regions_but_not_classification():

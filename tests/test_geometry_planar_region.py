@@ -23,9 +23,9 @@ def test_planar_region_area_centroid_and_holes():
 
     assert TOL.is_close(region.area, 15.0)
     assert region.centroid == Point(61 / 30, 61 / 30, 0)
-    assert region.exterior.normal().dot(region.frame.zaxis) > 0
-    assert region.holes[0].normal().dot(region.frame.zaxis) < 0
-    assert TOL.is_close(region.to_mesh().area(), region.area)
+    assert region.exterior.normal.dot(region.frame.zaxis) > 0
+    assert region.holes[0].normal.dot(region.frame.zaxis) < 0
+    assert TOL.is_close(region.to_mesh().area, region.area)
 
 
 def test_planar_region_rejects_invalid_boundaries():
@@ -61,7 +61,7 @@ def test_planar_region_intersection_preserves_holes():
     assert len(result) == 1
     assert len(result[0].holes) == 1
     assert TOL.is_close(result[0].area, 12.0)
-    assert TOL.is_close(result[0].to_mesh().area(), 12.0)
+    assert TOL.is_close(result[0].to_mesh().area, 12.0)
 
 
 def test_planar_region_intersection_returns_multiple_components():

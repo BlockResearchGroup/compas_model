@@ -23,10 +23,9 @@ Provides-Extra: viz
 Requires-Dist: compas<4,>=3.0.0
 Requires-Dist: mapbox-earcut<3,>=2
 Requires-Dist: numpy>=1.26
-Requires-Dist: scipy>=1.11.4
 Requires-Dist: shapely>=2.1
 Requires-Dist: coal<4.0,>=3.0; extra == "collision"
-Requires-Dist: compas-viewer; extra == "viz"
+Requires-Dist: compas-viewer<4,>=3; extra == "viz"
 """
 
 
@@ -38,6 +37,8 @@ def write_wheel(
     filename_tag: str = "py3-none-any",
     wheel_tag: str = "py3-none-any",
     include_typing_marker: bool = True,
+    pb_entry_point: str = "compas_model = compas_model.proto.conversions\n",
+    include_proto: bool = True,
 ) -> Path:
     wheel = directory / f"compas_model-0.9.3-{filename_tag}.whl"
     with zipfile.ZipFile(wheel, "w") as archive:
@@ -45,16 +46,19 @@ def write_wheel(
         archive.writestr("compas_model/plugins.py", "")
         if include_typing_marker:
             archive.writestr("compas_model/py.typed", "")
+        if include_proto:
+            for name in MODULE.PROTO_FILES:
+                archive.writestr(name, "")
         archive.writestr("compas_model-0.9.3.dist-info/METADATA", metadata)
         archive.writestr(
             "compas_model-0.9.3.dist-info/WHEEL",
             f"Wheel-Version: 1.0\nGenerator: test\nRoot-Is-Purelib: true\nTag: {wheel_tag}\n",
         )
-        archive.writestr("compas_model-0.9.3.dist-info/entry_points.txt", f"[compas.plugins]\n{entry_point}")
+        archive.writestr("compas_model-0.9.3.dist-info/entry_points.txt", f"[compas.plugins]\n{entry_point}\n[compas_pb.plugins]\n{pb_entry_point}")
     return wheel
 
 
-def write_sdist(directory: Path, include_plugins: bool = True, include_typing_marker: bool = True) -> Path:
+def write_sdist(directory: Path, include_plugins: bool = True, include_typing_marker: bool = True, include_proto: bool = True) -> Path:
     sdist = directory / "compas_model-0.9.3.tar.gz"
     root = "compas_model-0.9.3"
     names = ["LICENSE", "README.md", "pyproject.toml", "src/compas_model/__init__.py"]
@@ -62,6 +66,8 @@ def write_sdist(directory: Path, include_plugins: bool = True, include_typing_ma
         names.append("src/compas_model/plugins.py")
     if include_typing_marker:
         names.append("src/compas_model/py.typed")
+    if include_proto:
+        names.extend(f"src/{name}" for name in MODULE.PROTO_FILES)
     with tarfile.open(sdist, "w:gz") as archive:
         for name in names:
             data = b"test\n"
@@ -91,6 +97,30 @@ def test_distribution_verifier_rejects_wrong_plugin_entry_point(tmp_path):
     write_sdist(tmp_path)
 
     with pytest.raises(ValueError, match="plugin entry point"):
+        MODULE.verify_distributions(tmp_path)
+
+
+def test_distribution_verifier_rejects_missing_protobuf_entry_point(tmp_path):
+    write_wheel(tmp_path, pb_entry_point="")
+    write_sdist(tmp_path)
+
+    with pytest.raises(ValueError, match="compas_pb plugin entry point"):
+        MODULE.verify_distributions(tmp_path)
+
+
+def test_distribution_verifier_rejects_wheel_without_protobuf_schema(tmp_path):
+    write_wheel(tmp_path, include_proto=False)
+    write_sdist(tmp_path)
+
+    with pytest.raises(ValueError, match="required package file"):
+        MODULE.verify_distributions(tmp_path)
+
+
+def test_distribution_verifier_rejects_source_distribution_without_protobuf_schema(tmp_path):
+    write_wheel(tmp_path)
+    write_sdist(tmp_path, include_proto=False)
+
+    with pytest.raises(ValueError, match="required project files"):
         MODULE.verify_distributions(tmp_path)
 
 

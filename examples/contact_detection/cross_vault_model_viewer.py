@@ -17,6 +17,7 @@ from _cross_vault import build_cross_vault
 from _viewer import AMBER
 from _viewer import BLUE
 from _viewer import DARK
+from _viewer import present
 
 model, blocks, contact_edges, contacts = build_cross_vault()
 model.unit = "MM"
@@ -37,7 +38,7 @@ for edge in contact_edges:
 
 for block in blocks:
     geometry = cast(Any, block.final_geometry)
-    x, y, _ = geometry.centroid()
+    x, y, _ = geometry.centroid
     quadrant = ("North" if y >= 0 else "South") + (" East" if x >= 0 else " West")
     collections[quadrant].add_element(block)
     block.treenode.attributes.update(
@@ -70,4 +71,4 @@ if "--no-viewer" not in sys.argv:
         scene_object.opacity = 0.32
 
     controller.select([focus], clear=True)
-    controller.show_viewer()
+    present(controller)

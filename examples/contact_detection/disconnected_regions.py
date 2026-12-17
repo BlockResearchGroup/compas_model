@@ -11,6 +11,7 @@ from _viewer import RED
 from _viewer import show_scene
 
 from compas.datastructures import Mesh
+from compas.tolerance import TOL
 from compas_model.algorithms import mesh_mesh_contacts
 
 u_points = [(0, 0, 0), (3, 0, 0), (3, 3, 0), (2, 3, 0), (2, 1, 0), (1, 1, 0), (1, 3, 0), (0, 3, 0)]
@@ -21,7 +22,7 @@ target = Mesh.from_vertices_and_faces(bar_points, [list(range(len(bar_points)))]
 contacts = mesh_mesh_contacts(source, target, minimum_area=0.01)
 
 assert len(contacts) == 2
-assert sorted(contact.size for contact in contacts) == [0.5, 0.5]
+assert all(TOL.is_close(contact.size, 0.5) for contact in contacts)
 print(f"disconnected interface: contacts={len(contacts)}, areas={[contact.size for contact in contacts]}")
 
 if "--no-viewer" not in sys.argv:

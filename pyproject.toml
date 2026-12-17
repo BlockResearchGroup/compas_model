@@ -32,18 +32,18 @@ dependencies = [
     "compas>=3.0.0,<4",
     "mapbox-earcut >=2,<3",
     "numpy>=1.26",
-    "scipy>=1.11.4",
     "shapely >=2.1",
 ]
 
 [project.optional-dependencies]
-viz = ["compas_viewer"]
+viz = ["compas_viewer>=3,<4"]
 collision = ["coal >=3.0,<4.0"]
 
 [dependency-groups]
 dev = [
     "build>=1.2",
     "bump-my-version>=1.2",
+    "compas_pb>=1.3,<2",
     "invoke>=2.2",
     "packaging>=24",
     "pyright==1.1.414",
@@ -73,6 +73,9 @@ docs = [
 [project.entry-points."compas.plugins"]
 compas_model = "compas_model.plugins"
 
+[project.entry-points."compas_pb.plugins"]
+compas_model = "compas_model.proto.conversions"
+
 [project.urls]
 Homepage = "https://blockresearchgroup.github.io/compas_model"
 Documentation = "https://blockresearchgroup.github.io/compas_model"
@@ -81,9 +84,6 @@ Changelog = "https://github.com/blockresearchgroup/compas_model/blob/main/CHANGE
 Issues = "https://github.com/blockresearchgroup/compas_model/issues"
 Forum = "https://forum.compas-framework.org/"
 
-[tool.uv.sources]
-compas = { git = "https://github.com/compas-dev/compas.git", rev = "9f4db763d2de0dd9bcddabd29e63bb047ac20385" }
-compas-viewer = { git = "https://github.com/compas-dev/compas_viewer.git", rev = "ff9c36e6400ddc9cfcb541d55f4613c0479a8cd1" }
 
 # ============================================================================
 # setuptools config
@@ -99,6 +99,9 @@ version = { attr = "compas_model.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"compas_model.proto" = ["*.proto"]
 
 # ============================================================================
 # replace pytest.ini
@@ -146,6 +149,7 @@ line-length = 179
 indent-width = 4
 target-version = "py312"
 extend-include = ["examples/**/*.py", "docs/examples/**/*.py"]
+extend-exclude = ["*_pb2.py", "*_pb2.pyi"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I"]

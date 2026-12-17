@@ -8,6 +8,7 @@ from enum import auto
 from itertools import combinations
 from typing import Literal
 from typing import Optional
+from typing import Self
 from typing import TypeVar
 from typing import Union
 from typing import cast
@@ -90,7 +91,7 @@ class Model(Datastructure):
         return data
 
     @classmethod
-    def __from_data__(cls, data: dict) -> "Model":
+    def __from_data__(cls, data: dict) -> Self:
         model = cls(unit=data.get("unit", "M"))
 
         model._transformation = data["transformation"]
@@ -1388,7 +1389,7 @@ class Model(Datastructure):
                 return geometry.aabb
 
             bounds = model_bounds
-            elements = (element for element in self.elements() if not is_geometry_empty(element.model_geometry))
+            elements = (element for element in self.elements() if not element.is_empty and not is_geometry_empty(element.model_geometry))
         else:
             elements = (element for element in self.elements() if not element.is_empty)
         bvh = ElementBVH.from_elements(

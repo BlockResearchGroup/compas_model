@@ -1,7 +1,7 @@
 from collections.abc import Iterable
 
 from numpy import asarray
-from scipy.linalg import svd
+from numpy.linalg import svd
 
 from compas.geometry import Box
 from compas.geometry import Frame
@@ -57,8 +57,8 @@ def pca_box(points: Iterable[Point]) -> Box:
 
     See Also
     --------
-    - [`compas.geometry.oriented_bounding_box_numpy`][compas.geometry.oriented_bounding_box_numpy]
-    - [`compas.geometry.pca_numpy`][compas.geometry.pca_numpy]
+    - [`compas.geometry.oriented_bounding_box`][compas.geometry.oriented_bounding_box]
+    - `compas.geometry.pca`
 
     Notes
     -----

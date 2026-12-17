@@ -203,10 +203,10 @@ def test_geometry_evaluation_stages_are_distinct_and_cached():
     )
     model.add_modifier(source, target, TranslationModifier([0, 0, 3]))
 
-    assert target.base_geometry.centroid() == pytest.approx([0, 0, 0])
-    assert target.local_geometry.centroid() == pytest.approx([1, 0, 0])
-    assert target.model_geometry.centroid() == pytest.approx([1, 2, 0])
-    assert target.final_geometry.centroid() == pytest.approx([1, 2, 3])
+    assert target.base_geometry.centroid == pytest.approx([0, 0, 0])
+    assert target.local_geometry.centroid == pytest.approx([1, 0, 0])
+    assert target.model_geometry.centroid == pytest.approx([1, 2, 0])
+    assert target.final_geometry.centroid == pytest.approx([1, 2, 3])
     assert len({id(target.base_geometry), id(target.local_geometry), id(target.model_geometry), id(target.final_geometry)}) == 4
 
 
@@ -889,3 +889,28 @@ def test_precise_collision_cache_is_invalidated_by_geometry_changes(monkeypatch)
     a.geometry = Box(1, 1, 1).to_polygonal_surface().to_mesh()
     assert a.is_collision(b, precision="precise")
     assert len(calls) == 6
+
+
+def test_from_data_preserves_the_subclass():
+    class MyModel(Model):
+        pass
+
+    data = MyModel().__data__
+    restored = MyModel.__from_data__(data)
+
+    assert isinstance(restored, MyModel)
+    assert restored.__data__ == data
+
+
+@pytest.mark.parametrize("geometry_stage", ["model", "final"])
+def test_model_spatial_queries_skip_groups(geometry_stage):
+    model = Model()
+    group = model.add_element(Group(name="group"))
+    a = model.add_element(MeshElement(Box(1, 1, 1).to_polygonal_surface().to_mesh()), parent=group)
+    b = model.add_element(MeshElement(Box(1, 1, 1, frame=Frame([1, 0, 0])).to_polygonal_surface().to_mesh()), parent=group)
+
+    assert group.is_empty
+    assert {element for pair in model.collisions(geometry_stage=geometry_stage) for element in pair} == {a, b}
+
+    model.compute_contacts()
+    assert [(record.element_a, record.element_b) for record in model.contact_records()] in ([(str(a.guid), str(b.guid))], [(str(b.guid), str(a.guid))])

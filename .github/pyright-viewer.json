@@ -8,6 +8,10 @@
   "extraPaths": ["../src"],
   "executionEnvironments": [
     {
+      "root": "../examples/basics",
+      "extraPaths": ["../src", "../examples", "../examples/basics"]
+    },
+    {
       "root": "../examples/collision_detection",
       "extraPaths": ["../src", "../examples", "../examples/collision_detection"]
     },

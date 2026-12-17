@@ -9,4 +9,12 @@ class Group(Element):
 
     """
 
-    pass
+    @property
+    def is_empty(self) -> bool:
+        """bool: Always `True`, since a group has no geometry of its own.
+
+        Spatial queries such as collisions and contacts therefore skip groups
+        and consider only the elements in them.
+
+        """
+        return True

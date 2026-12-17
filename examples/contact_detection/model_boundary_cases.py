@@ -15,6 +15,7 @@ from _viewer import show_scene
 
 from compas.geometry import Box
 from compas.geometry import Frame
+from compas.tolerance import TOL
 from compas_model.elements import MeshElement
 from compas_model.models import Model
 
@@ -36,7 +37,7 @@ for label, y, gap, tolerance, expected, color in specifications:
 
     assert len(contacts) == expected
     if contacts:
-        assert contacts[0].size == 1.0
+        assert TOL.is_close(contacts[0].size, 1.0)
 
     rows.append((label, y, tolerance, element_a, element_b, contacts, color))
     print(f"{label}: tolerance={tolerance}, contacts={len(contacts)}")

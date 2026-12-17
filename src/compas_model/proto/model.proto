@@ -1,0 +1,177 @@
+syntax = "proto3";
+
+package compas_model.proto;
+
+import "compas_pb/generated/datastructures.proto";
+import "compas_pb/generated/geometry.proto";
+import "compas_pb/generated/message.proto";
+
+// Protobuf schema of compas_model.
+//
+// The messages mirror the __data__ of the classes they are named after. As in
+// compas_pb, `guid` and `name` come from the COMPAS data envelope.
+//
+// Elements, features, materials, modifiers and interaction records are open
+// class hierarchies: downstream packages, such as compas_timber, add their own.
+// The model therefore holds them as AnyData, so that a package that registers
+// a message for its subclass gets it carried as that message.
+
+// ============================================================================
+// Model
+// ============================================================================
+
+message ModelData {
+  optional string guid = 1;
+  optional string name = 2;
+  string unit = 3;                                    // "M" or "MM"
+  compas_pb.data.AnyData transformation = 4;          // a Transformation, or unset
+  repeated compas_pb.data.AnyData elements = 5;       // any Element
+  repeated compas_pb.data.AnyData materials = 6;      // any Material
+  repeated CollectionData collections = 7;
+  repeated compas_pb.data.AnyData interactions = 8;   // any InteractionRecord
+  repeated HierarchyEntryData hierarchy = 9;          // parents before their children
+}
+
+// One element's place in the spatial hierarchy. Elements are referenced by guid.
+message HierarchyEntryData {
+  string element = 1;
+  optional string parent = 2;                         // absent for a top-level element
+  optional string name = 3;                           // the name of the tree node
+  map<string, compas_pb.data.AnyData> attributes = 4; // the attributes of the tree node
+}
+
+message CollectionData {
+  optional string guid = 1;
+  optional string name = 2;
+  repeated string element_guids = 3;
+  map<string, compas_pb.data.AnyData> attributes = 4;
+}
+
+// ============================================================================
+// Elements
+// ============================================================================
+
+// The fields every Element has. Concrete element messages, including those of
+// downstream packages, embed it as their field 1.
+message ElementData {
+  optional string guid = 1;
+  optional string name = 2;
+  compas_pb.data.AnyData transformation = 3;          // a Transformation, or unset
+  repeated compas_pb.data.AnyData features = 4;      // any Feature
+  optional string material = 5;                       // the guid of a material of the model
+}
+
+message GroupData {
+  ElementData element = 1;
+}
+
+message MeshElementData {
+  ElementData element = 1;
+  compas_pb.data.MeshData geometry = 2;
+}
+
+message BrepElementData {
+  ElementData element = 1;
+  compas_pb.data.AnyData geometry = 2;                // a Brep
+}
+
+message PrimitiveElementData {
+  ElementData element = 1;
+  compas_pb.data.AnyData primitive = 2;               // a Shape, such as a Box or a Cylinder
+}
+
+message FeatureData {
+  optional string guid = 1;
+  optional string name = 2;
+}
+
+// ============================================================================
+// Materials
+// ============================================================================
+
+message MaterialData {
+  optional string guid = 1;
+  optional string name = 2;
+}
+
+message TimberData {
+  optional string guid = 1;
+  optional string name = 2;
+}
+
+message SteelData {
+  optional string guid = 1;
+  optional string name = 2;
+  optional double fy = 3;
+  optional double fu = 4;
+}
+
+message ConcreteData {
+  optional string guid = 1;
+  optional string name = 2;
+  optional double fck = 3;
+  optional double fck_cube = 4;
+  optional double fcm = 5;
+  optional double fctm = 6;
+  optional double Ecm = 7;
+  optional double density = 8;
+  optional double poisson = 9;
+}
+
+// ============================================================================
+// Interactions
+// ============================================================================
+
+message InteractionRecordData {
+  optional string guid = 1;
+  optional string name = 2;
+  string element_a = 3;
+  string element_b = 4;
+}
+
+message ContactRecordData {
+  optional string guid = 1;
+  optional string name = 2;
+  string element_a = 3;
+  string element_b = 4;
+  repeated ContactData contacts = 5;
+}
+
+message ModifierRecordData {
+  optional string guid = 1;
+  optional string name = 2;
+  string element_a = 3;                               // the source element
+  string element_b = 4;                               // the target element
+  compas_pb.data.AnyData modifier = 5;                // any Modifier
+  uint32 order = 6;
+}
+
+message ContactData {
+  optional string guid = 1;
+  optional string name = 2;
+  PlanarRegionData region = 3;
+}
+
+// compas_model.geometry.PlanarRegion: an oriented exterior, holes, and the
+// frame of the region.
+message PlanarRegionData {
+  optional string guid = 1;
+  optional string name = 2;
+  compas_pb.data.PolygonData exterior = 3;
+  repeated compas_pb.data.PolygonData holes = 4;
+  compas_pb.data.FrameData frame = 5;
+}
+
+// ============================================================================
+// Modifiers
+// ============================================================================
+
+message ModifierData {
+  optional string guid = 1;
+  optional string name = 2;
+}
+
+message BrepDifferenceModifierData {
+  optional string guid = 1;
+  optional string name = 2;
+}

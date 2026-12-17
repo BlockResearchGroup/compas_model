@@ -36,13 +36,13 @@ assert isclose(section.regions[0].area, 4.0)
 
 clip_geometry = clip.geometry
 assert isinstance(clip_geometry, Mesh)
-clip_volume = clip_geometry.volume()
+clip_volume = clip_geometry.volume
 assert clip_volume is not None
 assert isclose(clip_volume, 4.0)
 
 tube_geometry = tube_clip.geometry
 assert isinstance(tube_geometry, Mesh)
-tube_volume = tube_geometry.volume()
+tube_volume = tube_geometry.volume
 assert tube_volume is not None
 assert len(tube_clip.section.regions) == 1
 assert len(tube_clip.section.regions[0].holes) == 1

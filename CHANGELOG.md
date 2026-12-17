@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+* Added a Concepts page, a longer tutorial, and a landing page with an overview of the features to the documentation.
+* Added the `building.py` and `wall_openings.py` examples of the spatial hierarchy and of modifiers, with screenshots and the source of every example on the example pages.
+* Added an `--image PATH` option to the examples, which renders the scene to an image file instead of opening the viewer.
+* Added the Protocol Buffers schema of compas_model types in `compas_model/proto/model.proto`, and its serializers for compas_pb, registered through the `compas_pb.plugins` entry point. compas_pb is a development dependency only.
+* Added the `generate-proto-classes`, `create-proto-bundle` and `create-class-assets` tasks of compas_pb, configured for `model.proto`. Each release publishes the schema bundle and its bindings for C++, C#, Java, Objective-C, PHP, Ruby and TypeScript as GitHub release assets, and CI fails when the committed Python bindings are out of date.
 * Added the tolerance-aware `is_intersection_aabb_aabb` query.
 * Added dual-tree candidate traversal with `BVH.overlap_pairs`.
 * Added the generic `BVHObject` record for typed BVH payloads.
@@ -44,6 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+* Fixed `Model.collisions`, `Model.compute_bvh` and `Model.compute_contacts` for models with groups. `Group.is_empty` is now `True`, so spatial queries skip groups instead of failing on their missing geometry.
 * Port Model and Element scene registration to stable scene objects. Viewer
   creates transient element render helpers, and ModelViewer uses Viewer
   selection and refresh while retaining its existing hierarchy and controls.
@@ -89,12 +95,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   examples, and updated examples to current typed framework APIs.
 * Declared the direct NumPy and SciPy runtime dependencies used by COMPAS Model.
 * Changed the OCC integration environment so Conda provides PythonOCC while CI
-  overlays an exact COMPAS OCC candidate commit.
+  installs the COMPAS OCC 1.6.0 release.
+* Changed the dependencies from COMPAS and COMPAS Viewer development commits to
+  the released `compas>=3,<4` and `compas_viewer>=3,<4`, and the workflows to
+  `compas-actions` v2 by major tag.
+* Changed the return type of `Model.__from_data__` to `Self`, so subclasses keep their type when deserialized.
+* Changed whole-object measurements such as `Polygon.normal`, `Mesh.area`,
+  `Mesh.volume` and `Mesh.centroid` to property access, as in COMPAS 3.0.0.
 * Strengthened distribution verification with pure-wheel tags, typing metadata,
   and a wheel rebuilt from the source distribution.
 
 ### Removed
 
+* Removed the direct dependency on SciPy. `pca_box` uses `numpy.linalg.svd`.
 * Removed the domain-specific `BeamElement`, `ColumnElement`, and `PlateElement` classes and their feature placeholders; domain semantics now belong in downstream packages.
 * Removed the obsolete custom KD-tree, model nearest-neighbour endpoints, and unimplemented BVH nearest-neighbour stubs; contact detection uses the model BVH.
 * Removed the custom `ElementTree` and `InteractionGraph` wrappers; `ElementNode` remains as the thin element-specific tree-node specialization.

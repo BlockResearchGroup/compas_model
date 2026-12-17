@@ -192,14 +192,14 @@ def brep_brep_contacts(
                 continue
 
             a_polygons: list[Polygon] = a_face.to_polygons()  # type: ignore[reportAttributeAccessIssue]
-            a_normal = a_polygons[0].normal().unitized()
+            a_normal = a_polygons[0].normal.unitized()
 
             for b_face in b_faces:
                 if b_face.area < minimum_area:
                     continue
 
                 b_polygons: list[Polygon] = b_face.to_polygons()  # type: ignore[reportAttributeAccessIssue]
-                b_normal = b_polygons[0].normal().unitized()
+                b_normal = b_polygons[0].normal.unitized()
 
                 if not is_opposite_normal_normal(a_normal, b_normal):
                     continue
