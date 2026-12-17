@@ -18,7 +18,7 @@ BASE_REQUIREMENTS = {
 }
 EXTRA_REQUIREMENTS = {
     "collision": {("coal", SpecifierSet(">=3.0,<4.0"))},
-    "viz": {("compas-viewer", SpecifierSet())},
+    "viz": {("compas-viewer", SpecifierSet(">=3,<4"))},
 }
 
 

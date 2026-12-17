@@ -25,7 +25,7 @@ Requires-Dist: mapbox-earcut<3,>=2
 Requires-Dist: numpy>=1.26
 Requires-Dist: shapely>=2.1
 Requires-Dist: coal<4.0,>=3.0; extra == "collision"
-Requires-Dist: compas-viewer; extra == "viz"
+Requires-Dist: compas-viewer<4,>=3; extra == "viz"
 """
 
 
