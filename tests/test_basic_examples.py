@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -22,7 +23,8 @@ def test_basic_example_runs_headless(script, backend):
         [sys.executable, str(EXAMPLES / script), "--no-viewer"],
         capture_output=True,
         check=False,
-        text=True,
+        encoding="utf-8",
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout
