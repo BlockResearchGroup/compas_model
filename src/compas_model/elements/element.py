@@ -1,4 +1,6 @@
+from collections.abc import Mapping
 from collections.abc import Sequence
+from copy import deepcopy
 from functools import reduce
 from functools import wraps
 from operator import mul
@@ -7,6 +9,7 @@ from typing import Any
 from typing import Callable
 from typing import Literal
 from typing import Optional
+from typing import Self
 from typing import TypeVar
 from typing import Union
 
@@ -34,6 +37,9 @@ from compas_model.geometry.element import ElementGeometry
 from compas_model.geometry.element import element_geometry_bounds
 from compas_model.interactions import Contact
 from compas_model.materials import Material
+from compas_model.metadata import Metadata
+from compas_model.metadata import MetadataValue
+from compas_model.metadata import _copy_metadata
 
 if TYPE_CHECKING:
     from compas_model.models import ElementNode
@@ -99,6 +105,8 @@ class Element(Data):
         The material of the element.
     name
         The name of the element.
+    metadata
+        Authored JSON values stored with the element.
 
     """
 
@@ -108,12 +116,26 @@ class Element(Data):
 
     @property
     def __data__(self) -> dict:
-        return {
+        data: dict[str, Any] = {
             "transformation": self.transformation,
             "features": self.features,
             "name": self.name,
             "material": self._material,
         }
+        if self._metadata:
+            data["metadata"] = self.metadata
+        return data
+
+    @classmethod
+    def __from_data__(cls, data: dict[str, Any]) -> Self:
+        if "metadata" not in data:
+            return super().__from_data__(data)
+        # Existing element subclasses may have explicit constructors without a metadata argument.
+        data = dict(data)
+        metadata = data.pop("metadata")
+        element = super().__from_data__(data)
+        element.metadata = metadata
+        return element
 
     def __init__(
         self,
@@ -122,6 +144,8 @@ class Element(Data):
         features: Optional[Sequence[Union[Feature, FeatureType]]] = None,
         material: Optional[Material] = None,
         name: Optional[str] = None,
+        *,
+        metadata: Mapping[str, MetadataValue] | None = None,
         **kwargs: Any,
     ) -> None:
         super().__init__(name=name)
@@ -133,6 +157,7 @@ class Element(Data):
         self._transformation = transformation
         self._geometry = geometry
         self._features = list(features or [])
+        self._metadata = {} if metadata is None else _copy_metadata(metadata)
         self._material = None
         if material:
             self.material = material
@@ -255,6 +280,19 @@ class Element(Data):
     @property
     def frame(self) -> Frame:
         return Frame.from_transformation(self.modeltransformation)
+
+    @property
+    def metadata(self) -> Metadata:
+        """Return a detached copy of the metadata. Assign a mapping to replace it."""
+        return deepcopy(self._metadata)
+
+    @metadata.setter
+    def metadata(self, values: Mapping[str, MetadataValue]) -> None:
+        self._metadata = _copy_metadata(values)
+
+    def update_metadata(self, values: Mapping[str, MetadataValue]) -> None:
+        """Merge top-level metadata fields into the element's authored data."""
+        self._metadata.update(_copy_metadata(values))
 
     @property
     def material(self) -> Union[Material, None]:

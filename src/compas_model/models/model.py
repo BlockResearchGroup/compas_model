@@ -2,6 +2,7 @@ from collections.abc import Callable
 from collections.abc import Generator
 from collections.abc import Iterable
 from collections.abc import Iterator
+from collections.abc import Mapping
 from collections.abc import Sequence
 from copy import deepcopy
 from enum import IntFlag
@@ -46,6 +47,12 @@ from compas_model.interactions import ContactRecord
 from compas_model.interactions import InteractionRecord
 from compas_model.interactions import ModifierRecord
 from compas_model.materials import Material
+from compas_model.metadata import Metadata
+from compas_model.metadata import MetadataIssue
+from compas_model.metadata import MetadataValue
+from compas_model.metadata import _checked_schema
+from compas_model.metadata import _validation_issues
+from compas_model.metadata import _validator
 from compas_model.modifiers import Modifier
 
 from .bvh import ElementAABBNode
@@ -106,6 +113,8 @@ class Model(Datastructure):
         }
         if self._definitions:
             data["definitions"] = self._definitions
+        if self._metadata_schemas:
+            data["metadata_schemas"] = deepcopy(self._metadata_schemas)
         if self._grids:
             data["grids"] = self._grids
         if self._grid_placements:
@@ -128,6 +137,9 @@ class Model(Datastructure):
             if str(definition.guid) != guid:
                 raise ValueError(f"Definition GUID does not match its stored key: {guid!r}.")
             model.add_definition(definition)
+
+        for guid, schema in data.get("metadata_schemas", {}).items():
+            model.set_metadata_schema(guid, schema)
 
         for guid, grid in data.get("grids", {}).items():
             if str(grid.guid) != guid:
@@ -204,6 +216,7 @@ class Model(Datastructure):
         self._transformation = None
         self._materials: dict[str, Material] = {}
         self._definitions: dict[str, ElementDefinition] = {}
+        self._metadata_schemas: dict[str, Metadata] = {}
         self._elements: dict[str, Element] = {}
         self._collections: dict[str, Collection] = {}
         self._interactions: dict[str, InteractionRecord] = {}
@@ -1023,6 +1036,7 @@ class Model(Datastructure):
         parent: Element | None = None,
         features: Sequence[Feature] | None = None,
         material: Material | None = None,
+        metadata: Mapping[str, MetadataValue] | None = None,
     ) -> ElementInstance:
         """Place an element referencing an existing definition.
 
@@ -1043,6 +1057,8 @@ class Model(Datastructure):
             Local features applied to this instance.
         material
             A material registered in the model.
+        metadata
+            Authored JSON values stored with the instance.
 
         Returns
         -------
@@ -1051,7 +1067,7 @@ class Model(Datastructure):
 
         """
         stored = self.definition_by_guid(definition.guid if isinstance(definition, ElementDefinition) else definition)
-        instance = ElementInstance(stored.guid, transformation=transformation, features=features, name=stored.name if name is None else name)
+        instance = ElementInstance(stored.guid, transformation=transformation, features=features, name=stored.name if name is None else name, metadata=metadata)
         if placement is None:
             self.add_element(instance, parent=parent, material=material)
         else:
@@ -1091,7 +1107,53 @@ class Model(Datastructure):
         """Remove a definition once all of its instances have been removed."""
         if next(self.instances_of(definition_guid), None) is not None:
             raise ValueError("Remove the instances before removing their definition.")
-        del self._definitions[str(definition_guid)]
+        guid = str(definition_guid)
+        del self._definitions[guid]
+        self._metadata_schemas.pop(guid, None)
+
+    def metadata_schema_for(self, definition_guid: UUID | str) -> Metadata | None:
+        """Return a detached copy of the definition's metadata schema, if set."""
+        definition = self.definition_by_guid(definition_guid)
+        return deepcopy(self._metadata_schemas.get(str(definition.guid)))
+
+    def set_metadata_schema(self, definition_guid: UUID | str, schema: Mapping[str, MetadataValue] | None) -> None:
+        """Set the JSON Schema used to validate instances of a definition.
+
+        Parameters
+        ----------
+        definition_guid
+            GUID of a registered definition.
+        schema
+            A JSON Schema Draft 2020-12 object, or `None` to remove it.
+
+        Notes
+        -----
+        The schema is checked before it is stored. Call `validate_metadata`
+        to check existing instances.
+
+        """
+        guid = str(self.definition_by_guid(definition_guid).guid)
+        if schema is None:
+            self._metadata_schemas.pop(guid, None)
+        else:
+            self._metadata_schemas[guid] = _checked_schema(schema)
+
+    def validate_metadata(self) -> list[MetadataIssue]:
+        """Report metadata errors on instances of definitions with schemas.
+
+        Returns
+        -------
+        list[MetadataIssue]
+            Issues in model element order. Each issue includes the element
+            GUID, a path into its metadata, and the validation message.
+
+        """
+        validators = {guid: _validator(schema) for guid, schema in self._metadata_schemas.items()}
+        issues: list[MetadataIssue] = []
+        for element in self._elements.values():
+            if isinstance(element, ElementInstance) and element.definition_guid in validators:
+                issues.extend(_validation_issues(validators[element.definition_guid], str(element.guid), element.metadata))
+        return issues
 
     # =============================================================================
     # Materials

@@ -1,5 +1,6 @@
 """Placed instances of reusable element definitions."""
 
+from collections.abc import Mapping
 from collections.abc import Sequence
 from uuid import UUID
 
@@ -7,6 +8,7 @@ from compas.geometry import Transformation
 from compas_model.definitions import ElementDefinition
 from compas_model.geometry.element import ElementGeometry
 from compas_model.materials import Material
+from compas_model.metadata import MetadataValue
 
 from .element import Feature
 from .generic import _GeometryElement
@@ -27,6 +29,8 @@ class ElementInstance(_GeometryElement):
         Material or stored material GUID for this instance.
     name
         Instance name.
+    metadata
+        Authored JSON values stored with the instance.
 
     """
 
@@ -43,8 +47,9 @@ class ElementInstance(_GeometryElement):
         features: Sequence[Feature] | None = None,
         material: Material | str | None = None,
         name: str | None = None,
+        metadata: Mapping[str, MetadataValue] | None = None,
     ) -> None:
-        super().__init__(transformation=transformation, features=features, name=name)
+        super().__init__(transformation=transformation, features=features, name=name, metadata=metadata)
         self._definition_guid = str(UUID(str(definition_guid)))
         if material is not None:
             self.material = material

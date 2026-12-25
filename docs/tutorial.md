@@ -110,6 +110,38 @@ unit and generate meshes by default. Choose `representation="brep"` for
 native BRep geometry through the COMPAS geometry backend. See
 [element definitions and instances](reference/elements/definitions.md).
 
+## Add and validate element metadata
+
+Store part marks, fabrication status, and other authored JSON values on
+individual elements. Register a JSON Schema on a definition when all of its
+instances should follow the same rules.
+
+```python
+fabrication = Model()
+panel_type = fabrication.add_definition(PlateDefinition(2, 1, 0.10))
+fabrication.set_metadata_schema(
+    panel_type.guid,
+    {
+        "type": "object",
+        "properties": {
+            "part_mark": {"type": "string"},
+            "status": {"enum": ["planned", "cut"]},
+        },
+        "required": ["part_mark"],
+    },
+)
+panel = fabrication.add_instance(panel_type, metadata={"part_mark": "P-01", "status": "planned"})
+panel.update_metadata({"status": "cut"})
+print(fabrication.validate_metadata())  # []
+```
+
+`element.metadata` returns a copy. Assign a mapping to replace the metadata,
+or call `update_metadata` to update individual fields. These edits preserve
+evaluated geometry and computed contacts. Validation is explicit, so you can
+inspect an imported model before fixing its data. Each issue reports the
+element GUID and the path within its metadata. Models save their metadata
+and schemas with the rest of the model data.
+
 ## Place elements on a grid
 
 Use three axes of labelled marks to place elements in a named layout. The

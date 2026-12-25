@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from math import degrees
 from typing import Optional
 
@@ -13,6 +14,7 @@ from compas.tolerance import TOL
 from compas_model.geometry import is_geometry_empty
 from compas_model.geometry.element import element_geometry_bounds
 from compas_model.materials import Material
+from compas_model.metadata import MetadataValue
 
 from .element import Element
 from .element import Feature
@@ -98,6 +100,8 @@ class MeshElement(_GeometryElement):
         The element material.
     name
         The element name.
+    metadata
+        Authored JSON values stored with the element.
 
     """
 
@@ -114,10 +118,12 @@ class MeshElement(_GeometryElement):
         features: Optional[list[Feature]] = None,
         material: Optional[Material] = None,
         name: Optional[str] = None,
+        *,
+        metadata: Mapping[str, MetadataValue] | None = None,
     ) -> None:
         if not isinstance(geometry, Mesh):
             raise TypeError("MeshElement geometry should be a Mesh.")
-        super().__init__(geometry=geometry, transformation=transformation, features=features, material=material, name=name)
+        super().__init__(geometry=geometry, transformation=transformation, features=features, material=material, name=name, metadata=metadata)
 
     def compute_base_geometry(self) -> Mesh:
         geometry = self.geometry
@@ -144,6 +150,8 @@ class BrepElement(_GeometryElement):
         The element material.
     name
         The element name.
+    metadata
+        Authored JSON values stored with the element.
 
     """
 
@@ -160,10 +168,12 @@ class BrepElement(_GeometryElement):
         features: Optional[list[Feature]] = None,
         material: Optional[Material] = None,
         name: Optional[str] = None,
+        *,
+        metadata: Mapping[str, MetadataValue] | None = None,
     ) -> None:
         if not isinstance(geometry, Brep):
             raise TypeError("BrepElement geometry should be a Brep.")
-        super().__init__(geometry=geometry, transformation=transformation, features=features, material=material, name=name)
+        super().__init__(geometry=geometry, transformation=transformation, features=features, material=material, name=name, metadata=metadata)
 
     def compute_base_geometry(self) -> Brep:
         geometry = self.geometry
@@ -191,6 +201,8 @@ class PrimitiveElement(MeshElement):
         The element material.
     name
         The element name.
+    metadata
+        Authored JSON values stored with the element.
 
     """
 
@@ -208,6 +220,8 @@ class PrimitiveElement(MeshElement):
         features: Optional[list[Feature]] = None,
         material: Optional[Material] = None,
         name: Optional[str] = None,
+        *,
+        metadata: Mapping[str, MetadataValue] | None = None,
     ) -> None:
         if not isinstance(primitive, Shape):
             raise TypeError("PrimitiveElement primitive should be a Shape.")
@@ -218,6 +232,7 @@ class PrimitiveElement(MeshElement):
             features=features,
             material=material,
             name=name,
+            metadata=metadata,
         )
 
     def compute_base_geometry(self) -> Mesh:
