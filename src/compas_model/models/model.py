@@ -3,15 +3,20 @@ from collections.abc import Generator
 from collections.abc import Iterable
 from collections.abc import Iterator
 from collections.abc import Sequence
+from copy import deepcopy
 from enum import IntFlag
 from enum import auto
 from itertools import combinations
+from math import isfinite
 from typing import Literal
 from typing import Optional
+from typing import Self
 from typing import TypeVar
 from typing import Union
 from typing import cast
+from uuid import UUID
 
+from compas.data import Data
 from compas.datastructures import Datastructure
 from compas.datastructures import Graph
 from compas.datastructures import Mesh
@@ -19,11 +24,23 @@ from compas.datastructures import Tree
 from compas.datastructures import TreeNode
 from compas.geometry import Box
 from compas.geometry import Brep
+from compas.geometry import Frame
 from compas.geometry import Transformation
+from compas_model.definitions import ElementDefinition
 from compas_model.elements import CollisionGeometryStage
 from compas_model.elements import Element
+from compas_model.elements import ElementInstance
+from compas_model.elements import Feature
 from compas_model.elements import Group
+from compas_model.geometry import ClipElementResult
+from compas_model.geometry import ClipResult
+from compas_model.geometry import SectionElementResult
+from compas_model.geometry import SectionResult
 from compas_model.geometry import is_geometry_empty
+from compas_model.geometry.element import element_geometry_bounds
+from compas_model.grids import Grid
+from compas_model.grids import GridAxis
+from compas_model.grids import GridPlacement
 from compas_model.interactions import Contact
 from compas_model.interactions import ContactRecord
 from compas_model.interactions import InteractionRecord
@@ -87,10 +104,16 @@ class Model(Datastructure):
             "interactions": self._interactions,
             "hierarchy": self._hierarchy_data(),
         }
+        if self._definitions:
+            data["definitions"] = self._definitions
+        if self._grids:
+            data["grids"] = self._grids
+        if self._grid_placements:
+            data["grid_placements"] = self._grid_placements
         return data
 
     @classmethod
-    def __from_data__(cls, data: dict) -> "Model":
+    def __from_data__(cls, data: dict) -> Self:
         model = cls(unit=data.get("unit", "M"))
 
         model._transformation = data["transformation"]
@@ -98,7 +121,20 @@ class Model(Datastructure):
         elements = data["elements"]
         collections = data.get("collections", {})
         interactions = data.get("interactions", {})
+        placements = data.get("grid_placements", {})
         hierarchy = data["hierarchy"] if "hierarchy" in data else cls._legacy_hierarchy_data(data["tree"])
+
+        for guid, definition in data.get("definitions", {}).items():
+            if str(definition.guid) != guid:
+                raise ValueError(f"Definition GUID does not match its stored key: {guid!r}.")
+            model.add_definition(definition)
+
+        for guid, grid in data.get("grids", {}).items():
+            if str(grid.guid) != guid:
+                raise ValueError(f"Grid GUID does not match its stored key: {guid!r}.")
+            model.add_grid(grid)
+        if unknown := placements.keys() - elements.keys():
+            raise ValueError(f"Grid placements reference unknown elements: {sorted(unknown)!r}.")
 
         added: set[str] = set()
         for entry in hierarchy:
@@ -114,6 +150,8 @@ class Model(Datastructure):
                 raise ValueError(f"Hierarchy parent should precede its children: {parent_guid!r}.")
             parent = model.element_by_guid(parent_guid) if parent_guid is not None else None
             model.add_element(element, parent=parent)
+            if guid in placements:
+                model.set_grid_placement(element, placements[guid])
             element.treenode.name = entry.get("name")
             element.treenode.attributes.update(entry.get("attributes") or {})
             added.add(guid)
@@ -130,6 +168,34 @@ class Model(Datastructure):
 
         return model
 
+    def copy(self, cls: type[Data] | None = None, copy_guid: bool = False) -> Self:
+        """Copy this model and reconnect its hierarchy, collections, and interactions.
+
+        Parameters
+        ----------
+        cls
+            Model type to return. Defaults to the type of this model.
+        copy_guid
+            Preserve the model GUID. Entry GUIDs are preserved for internal references.
+
+        Returns
+        -------
+        Self
+            An independent model with its own elements and collections.
+
+        """
+        if cls is not None and not issubclass(cls, Model):
+            raise TypeError("The copy class should be a Model subclass.")
+        target = cast(type[Self], cls or type(self))
+        owned = (*self._definitions.values(), *self._elements.values(), *self._collections.values(), *self._grids.values(), *self._grid_placements.values())
+        memo = {id(item): item.copy(copy_guid=True) for item in owned}
+        copied = target.__from_data__(deepcopy(self.__data__, memo))
+        if self._name is not None:
+            copied.name = self.name
+        if copy_guid:
+            copied._guid = self.guid
+        return copied
+
     def __init__(self, name: Optional[str] = None, unit: ModelUnit = "M", **kwargs: object) -> None:
         super().__init__(name=name)
 
@@ -137,9 +203,12 @@ class Model(Datastructure):
         self.unit = unit
         self._transformation = None
         self._materials: dict[str, Material] = {}
+        self._definitions: dict[str, ElementDefinition] = {}
         self._elements: dict[str, Element] = {}
         self._collections: dict[str, Collection] = {}
         self._interactions: dict[str, InteractionRecord] = {}
+        self._grids: dict[str, Grid] = {}
+        self._grid_placements: dict[str, GridPlacement] = {}
 
         self._tree = Tree()
         self._tree.add(TreeNode(name="root"))
@@ -294,7 +363,7 @@ class Model(Datastructure):
         include_model: bool = False,
         include_transformation: bool = False,
     ) -> None:
-        """Invalidate selected elements and their modifier dependants.
+        """Invalidate geometry and computed contacts for changed elements.
 
         Parameters
         ----------
@@ -377,10 +446,16 @@ class Model(Datastructure):
                 model=bool(scope & _GeometryInvalidationScope.MODEL),
                 transformation=bool(scope & _GeometryInvalidationScope.TRANSFORMATION),
             )
-        invalidate_model_bvh = any(
-            scope & (_GeometryInvalidationScope.BASE | _GeometryInvalidationScope.LOCAL | _GeometryInvalidationScope.MODEL) for _, scope in affected.values()
-        )
-        self._invalidate_spatial_indices(model=invalidate_model_bvh)
+        model_geometry_scope = _GeometryInvalidationScope.BASE | _GeometryInvalidationScope.LOCAL | _GeometryInvalidationScope.MODEL
+        model_changes = {guid for guid, (_, scope) in affected.items() if scope & model_geometry_scope}
+        self._invalidate_spatial_indices(model=bool(model_changes))
+
+        for record in list(self.contact_records()):
+            if record.geometry_stage is None:
+                continue
+            changes = model_changes if record.geometry_stage == "model" else affected
+            if record.element_a in changes or record.element_b in changes:
+                self.remove_interaction_record(record)
 
     # =============================================================================
     # Datastructure "abstract" methods
@@ -424,6 +499,8 @@ class Model(Datastructure):
         element: Union[Element, ElementType],
         parent: Optional[Element] = None,
         material: Optional[Material] = None,
+        *,
+        placement: GridPlacement | None = None,
     ) -> Union[Element, ElementType]:
         """Add an element to the model.
 
@@ -437,6 +514,9 @@ class Model(Datastructure):
         material
             A material to assign to the element.
             Note that the material should have already been added to the model before it can be assigned.
+        placement
+            A reference to a grid registered in this model. The element's
+            transformation is applied in the resolved placement frame.
 
         Returns
         -------
@@ -462,6 +542,11 @@ class Model(Datastructure):
         if material and not self.has_material(material):
             raise ValueError("The material is not part of the model: {}".format(material))
 
+        if isinstance(element, ElementInstance):
+            self.definition_by_guid(element.definition_guid)
+        if placement is not None:
+            self.grid_by_guid(placement.grid_guid).resolve(placement)
+
         parentnode = self.tree.root if parent is None else parent.treenode
         if parentnode is None:
             raise RuntimeError("The model hierarchy has no root node.")
@@ -476,6 +561,9 @@ class Model(Datastructure):
         element.graphnode = guid
         element.treenode = treenode
 
+        if placement is not None:
+            self._grid_placements[guid] = placement
+            element._clear_geometry_cache(model=True, transformation=True)
         if material:
             self.assign_material(material=material, element=element)
 
@@ -543,7 +631,8 @@ class Model(Datastructure):
             raise ValueError("An element with children cannot be removed.")
 
         for record in list(self.interaction_records()):
-            if guid in {record.element_a, record.element_b}:
+            # Removing a modifier can invalidate contacts in this list.
+            if guid in {record.element_a, record.element_b} and str(record.guid) in self._interactions:
                 self.remove_interaction_record(record)
         del self._elements[guid]
         for collection in self._collections.values():
@@ -555,6 +644,9 @@ class Model(Datastructure):
         element.model = None  # type: ignore
         element.graphnode = None  # type: ignore
         element.treenode = None  # type: ignore
+        had_placement = self._grid_placements.pop(guid, None) is not None
+        if had_placement or isinstance(element, ElementInstance):
+            element._clear_geometry_cache(base=isinstance(element, ElementInstance), model=had_placement, transformation=True)
 
     def reparent_element(self, element: Element, parent: Optional[Element] = None) -> None:
         """Move an element and its subtree to a different hierarchy parent.
@@ -791,6 +883,217 @@ class Model(Datastructure):
         return [collection for collection in self._collections.values() if collection.has_element(element)]
 
     # =============================================================================
+    # Grids
+    # =============================================================================
+
+    def grids(self) -> Iterator[Grid]:
+        """Iterate over the grids in insertion order."""
+        return iter(self._grids.values())
+
+    def grid_by_guid(self, guid: UUID | str) -> Grid:
+        """Return the current grid with the given GUID."""
+        return self._grids[str(guid)]
+
+    def add_grid(self, grid: Grid) -> Grid:
+        """Register a grid for use in element placements."""
+        guid = str(grid.guid)
+        if guid in self._grids:
+            raise ValueError(f"A grid with GUID {guid} already belongs to this model.")
+        self._grids[guid] = grid
+        return grid
+
+    def placement_of(self, element: Element) -> GridPlacement | None:
+        """Return the grid placement of an element, if one is assigned."""
+        if not self.has_element(element):
+            raise ValueError("The element is not part of the model.")
+        return self._grid_placements.get(str(element.guid))
+
+    def _grid_transformation(self, element: Element) -> Transformation | None:
+        placement = self._grid_placements.get(str(element.guid))
+        if placement is not None:
+            return Transformation.from_frame(self.grid_by_guid(placement.grid_guid).resolve(placement))
+        return None
+
+    def set_grid_placement(self, element: Element, placement: GridPlacement | None) -> None:
+        """Assign a grid reference to an existing element.
+
+        Parameters
+        ----------
+        element
+            An element belonging to the model.
+        placement
+            A reference to a registered grid. Pass `None` to use the element's
+            transformation directly in its parent's coordinates.
+
+        """
+        previous = self.placement_of(element)
+        if previous is placement:
+            return
+        guid = str(element.guid)
+        if placement is None:
+            del self._grid_placements[guid]
+        else:
+            self.grid_by_guid(placement.grid_guid).resolve(placement)
+            self._grid_placements[guid] = placement
+        self._propagate_geometry_invalidation([element], include_descendants=True, include_model=True, include_transformation=True)
+
+    def move_grid_mark(self, grid_guid: UUID | str, axis: GridAxis, label: str, distance: float) -> Grid:
+        """Move a grid mark and invalidate the affected element placements.
+
+        Parameters
+        ----------
+        grid_guid
+            GUID of a registered grid.
+        axis
+            Grid axis containing the mark.
+        label
+            Label of an existing mark on that axis.
+        distance
+            New distance from the grid origin along the axis. The new
+            distance must preserve the order of the marks on that axis.
+
+        Returns
+        -------
+        Grid
+            The updated grid with the same GUID.
+
+        """
+        grid = self.grid_by_guid(grid_guid)
+        updated = grid._with_moved_mark(axis, label, distance)
+        guid = str(grid.guid)
+        axis_index = ("u", "v", "w").index(axis)
+        moved = [
+            self.element_by_guid(element_guid)
+            for element_guid, placement in self._grid_placements.items()
+            if placement.grid_guid == guid
+            and any(node[axis_index] == label for node in placement.nodes)
+            and grid.resolve(placement).__data__ != updated.resolve(placement).__data__
+        ]
+        self._grids[guid] = updated
+        if moved:
+            self._propagate_geometry_invalidation(moved, include_descendants=True, include_model=True, include_transformation=True)
+        return updated
+
+    # =============================================================================
+    # Definitions
+    # =============================================================================
+
+    def definitions(self) -> Iterator[ElementDefinition]:
+        """Iterate over the shared definitions in insertion order."""
+        return iter(self._definitions.values())
+
+    def definition_by_guid(self, guid: UUID | str) -> ElementDefinition:
+        """Return the definition stored under the given GUID."""
+        return self._definitions[str(guid)]
+
+    def add_definition[T: ElementDefinition](self, definition: T) -> T:
+        """Store a reusable element definition.
+
+        Parameters
+        ----------
+        definition
+            The definition to register. Its GUID must be unique in this model.
+
+        Returns
+        -------
+        ElementDefinition
+            The registered definition.
+
+        """
+        if not isinstance(definition, ElementDefinition):
+            raise TypeError("Register an ElementDefinition in the model.")
+        guid = str(definition.guid)
+        if guid in self._definitions:
+            raise ValueError(f"A definition with GUID {guid} already belongs to this model.")
+        self._definitions[guid] = definition
+        return definition
+
+    def instances_of(self, definition_guid: UUID | str) -> Iterator[ElementInstance]:
+        """Iterate over the elements referencing a stored definition."""
+        guid = str(self.definition_by_guid(definition_guid).guid)
+        return (element for element in self._elements.values() if isinstance(element, ElementInstance) and element.definition_guid == guid)
+
+    def add_instance(
+        self,
+        definition: ElementDefinition | UUID | str,
+        *,
+        transformation: Transformation | None = None,
+        placement: GridPlacement | None = None,
+        name: str | None = None,
+        parent: Element | None = None,
+        features: Sequence[Feature] | None = None,
+        material: Material | None = None,
+    ) -> ElementInstance:
+        """Place an element referencing an existing definition.
+
+        Parameters
+        ----------
+        definition
+            A stored definition or its GUID.
+        transformation
+            Transformation relative to the grid placement frame, or to the
+            parent when no grid placement is assigned.
+        placement
+            A reference to a grid registered in the model.
+        name
+            Instance name. Defaults to the definition's name.
+        parent
+            Parent element in the hierarchy.
+        features
+            Local features applied to this instance.
+        material
+            A material registered in the model.
+
+        Returns
+        -------
+        ElementInstance
+            The placed element with its own GUID.
+
+        """
+        stored = self.definition_by_guid(definition.guid if isinstance(definition, ElementDefinition) else definition)
+        instance = ElementInstance(stored.guid, transformation=transformation, features=features, name=stored.name if name is None else name)
+        if placement is None:
+            self.add_element(instance, parent=parent, material=material)
+        else:
+            self.add_element(instance, parent=parent, material=material, placement=placement)
+        return instance
+
+    def update_definition(self, definition_guid: UUID | str, **parameters: object) -> ElementDefinition:
+        """Replace definition parameters and invalidate all dependent geometry.
+
+        Parameters
+        ----------
+        definition_guid
+            GUID of the definition to update. The new definition keeps this GUID.
+        **parameters
+            Replacement values for existing serialized parameters.
+
+        Returns
+        -------
+        ElementDefinition
+            The current definition after updating.
+
+        """
+        definition = self.definition_by_guid(definition_guid)
+        if not parameters:
+            return definition
+        data = definition.__data__
+        unknown = parameters.keys() - data.keys()
+        if unknown:
+            raise TypeError(f"Unknown definition parameters: {', '.join(sorted(unknown))}.")
+        guid = str(definition.guid)
+        updated = type(definition).__jsonload__({**data, **parameters}, guid=guid, name=definition.name)
+        self._definitions[guid] = updated
+        self._propagate_geometry_invalidation(self.instances_of(guid), include_base=True)
+        return updated
+
+    def remove_definition(self, definition_guid: UUID | str) -> None:
+        """Remove a definition once all of its instances have been removed."""
+        if next(self.instances_of(definition_guid), None) is not None:
+            raise ValueError("Remove the instances before removing their definition.")
+        del self._definitions[str(definition_guid)]
+
+    # =============================================================================
     # Materials
     # =============================================================================
 
@@ -910,7 +1213,7 @@ class Model(Datastructure):
     # =============================================================================
 
     def set_contacts(self, a: Element, b: Element, contacts: list[Contact]) -> ContactRecord | None:
-        """Replace the computed contacts stored between two elements.
+        """Replace the stored contacts between two elements with supplied data.
 
         Parameters
         ----------
@@ -919,8 +1222,8 @@ class Model(Datastructure):
         b
             The second element.
         contacts
-            The replacement contact regions. An empty list removes the contact
-            record without affecting other interactions between the pair.
+            The replacement contact regions. An empty list removes the pair's
+            contact records without affecting its other interactions.
 
         Returns
         -------
@@ -964,8 +1267,32 @@ class Model(Datastructure):
         return [record for record in self._interactions.values() if {record.element_a, record.element_b} == guids]
 
     def contact_records(self) -> Iterator[ContactRecord]:
-        """Iterate over computed contact records."""
+        """Iterate over stored contact records."""
         return (record for record in self._interactions.values() if isinstance(record, ContactRecord))
+
+    def contact_record_by_guid(self, guid: str) -> ContactRecord:
+        """Return the contact record with the requested GUID.
+
+        Parameters
+        ----------
+        guid
+            The contact record GUID as a string.
+
+        Returns
+        -------
+        ContactRecord
+            The matching record.
+
+        Raises
+        ------
+        KeyError
+            If the GUID does not identify a contact record in this model.
+
+        """
+        record = self._interactions.get(guid)
+        if not isinstance(record, ContactRecord):
+            raise KeyError(guid)
+        return record
 
     def contact_records_between(self, a: Element, b: Element) -> list[ContactRecord]:
         """Return contact records between two model elements.
@@ -1268,6 +1595,155 @@ class Model(Datastructure):
     # Compute
     # =============================================================================
 
+    def section(
+        self,
+        frame: Frame,
+        *,
+        elements: Iterable[Element] | None = None,
+        geometry_stage: CollisionGeometryStage = "final",
+        tolerance: float = 1e-6,
+        minimum_area: float = 0.0,
+        curve_samples: int = 64,
+    ) -> SectionResult:
+        """Intersect the model with an oriented plane.
+
+        Parameters
+        ----------
+        frame
+            Cutting frame in model coordinates. Its Z axis points toward the front side.
+        elements
+            Elements to cut, in the requested result order. Defaults to all model elements.
+            Repeated elements are used once. Groups and empty geometry at the requested stage are skipped.
+        geometry_stage
+            ``"final"`` includes modifiers. ``"model"`` uses the placed geometry before modifiers.
+        tolerance
+            Absolute cutting tolerance in model units.
+        minimum_area
+            Minimum net area of reported closed regions, in squared model units.
+        curve_samples
+            Number of samples per BRep section edge. Meshes use their polygonal geometry.
+
+        Returns
+        -------
+        SectionResult
+            Closed regions, open curves, and classifications with their source element GUIDs.
+
+        Raises
+        ------
+        ValueError
+            If an element belongs to another model, is unattached, or an option is invalid.
+        TypeError
+            If an element to cut uses a primitive or shape representation.
+
+        See Also
+        --------
+        [`Model.clip`][compas_model.models.model.Model.clip]
+
+        """
+        from compas_model.geometry import section_brep
+        from compas_model.geometry import section_mesh
+
+        sections: list[SectionElementResult] = []
+        for guid, geometry in self._cut_geometries(elements, geometry_stage, tolerance, minimum_area, curve_samples):
+            if isinstance(geometry, Mesh):
+                sections.append(section_mesh(geometry, frame, guid, tolerance=tolerance, minimum_area=minimum_area))
+            else:
+                sections.append(section_brep(geometry, frame, guid, tolerance=tolerance, minimum_area=minimum_area, curve_samples=curve_samples))
+        return SectionResult(frame, sections, tolerance=tolerance)
+
+    def clip(
+        self,
+        frame: Frame,
+        *,
+        elements: Iterable[Element] | None = None,
+        geometry_stage: CollisionGeometryStage = "final",
+        tolerance: float = 1e-6,
+        minimum_area: float = 0.0,
+        cap: bool = True,
+        curve_samples: int = 64,
+    ) -> ClipResult:
+        """Compute a snapshot of the model geometry behind an oriented plane.
+
+        Parameters
+        ----------
+        frame
+            Cutting frame in model coordinates. Reverse its Z axis to keep the opposite side.
+        elements
+            Elements to clip, in the requested result order. Defaults to all model elements.
+            Repeated elements are used once. Groups and empty geometry at the requested stage are skipped.
+        geometry_stage
+            ``"final"`` includes modifiers. ``"model"`` uses the placed geometry before modifiers.
+        tolerance
+            Absolute cutting tolerance in model units.
+        minimum_area
+            Minimum net area of reported closed regions, in squared model units.
+        cap
+            Close the cut boundary of clipped solids. Open meshes stay open.
+        curve_samples
+            Number of samples per BRep section edge. Retained BReps use native geometry.
+
+        Returns
+        -------
+        ClipResult
+            Per-element section results and retained Mesh or BRep snapshots. The source elements stay intact.
+
+        Raises
+        ------
+        ValueError
+            If an element belongs to another model, is unattached, or an option is invalid.
+        TypeError
+            If an element to cut uses a primitive or shape representation.
+        NotImplementedError
+            If a BRep crosses the plane and uncapped output is requested.
+
+        See Also
+        --------
+        [`Model.section`][compas_model.models.model.Model.section]
+
+        """
+        from compas_model.geometry import clip_brep
+        from compas_model.geometry import clip_mesh
+
+        clips: list[ClipElementResult] = []
+        for guid, geometry in self._cut_geometries(elements, geometry_stage, tolerance, minimum_area, curve_samples):
+            if isinstance(geometry, Mesh):
+                clips.append(clip_mesh(geometry, frame, guid, tolerance=tolerance, minimum_area=minimum_area, cap=cap))
+            else:
+                clips.append(clip_brep(geometry, frame, guid, tolerance=tolerance, minimum_area=minimum_area, cap=cap, curve_samples=curve_samples))
+        return ClipResult(frame, clips, tolerance=tolerance, cap=cap)
+
+    def _cut_geometries(
+        self,
+        elements: Iterable[Element] | None,
+        geometry_stage: CollisionGeometryStage,
+        tolerance: float,
+        minimum_area: float,
+        curve_samples: int,
+    ) -> Iterator[tuple[str, Mesh | Brep]]:
+        if geometry_stage not in {"model", "final"}:
+            raise ValueError(f"Unsupported cutting geometry stage: {geometry_stage!r}.")
+        if not isfinite(tolerance) or tolerance < 0:
+            raise ValueError("The tolerance should be finite and greater than or equal to zero.")
+        if not isfinite(minimum_area) or minimum_area < 0:
+            raise ValueError("The minimum area should be finite and greater than or equal to zero.")
+        if curve_samples < 2:
+            raise ValueError("The number of curve samples should be at least two.")
+
+        seen: set[str] = set()
+        for element in self.elements() if elements is None else elements:
+            if elements is not None and not self.has_element(element):
+                raise ValueError("Elements to cut should belong to the model.")
+            guid = str(element.guid)
+            if isinstance(element, Group) or guid in seen:
+                continue
+            seen.add(guid)
+            geometry = element.geometry_at(geometry_stage)
+            if is_geometry_empty(geometry):
+                continue
+            if not isinstance(geometry, (Mesh, Brep)):
+                raise TypeError("Sectioning and clipping require a Mesh or BRep representation.")
+            yield guid, geometry
+
     def collision_candidates(
         self,
         geometry_stage: CollisionGeometryStage = "final",
@@ -1325,9 +1801,9 @@ class Model(Datastructure):
 
         Notes
         -----
-        The model BVH first removes pairs whose element AABBs do not overlap.
-        Remaining pairs are dispatched to either precise mesh-surface or native
-        Open CASCADE BRep collision. Mesh and BRep geometry are never mixed.
+        For zero tolerance the BVH removes pairs whose element AABBs do not
+        overlap. Fast checks involving a primitive or shape compare AABBs.
+        Precise checks require two Mesh or two BRep representations per pair.
 
         """
         if precision not in {"fast", "precise"}:
@@ -1337,7 +1813,8 @@ class Model(Datastructure):
         if tolerance < 0:
             raise ValueError("The tolerance should be greater than or equal to zero.")
 
-        candidates = combinations(self.elements(), 2) if tolerance > 0 else self.collision_candidates(geometry_stage=geometry_stage)
+        elements = (element for element in self.elements() if not isinstance(element, Group))
+        candidates = combinations(elements, 2) if tolerance > 0 else self.collision_candidates(geometry_stage=geometry_stage)
         for element_a, element_b in candidates:
             if element_a.is_collision(
                 element_b,
@@ -1379,18 +1856,16 @@ class Model(Datastructure):
             raise ValueError(f"Unsupported collision geometry stage: {geometry_stage!r}.")
 
         bounds: Callable[[Element], Box] | None = None
+        geometric_elements = (element for element in self.elements() if not isinstance(element, Group))
         if geometry_stage == "model":
 
             def model_bounds(element: Element) -> Box:
-                geometry = element.model_geometry
-                if issubclass(nodetype, ElementOBBNode):
-                    return geometry.obb
-                return geometry.aabb
+                return element_geometry_bounds(element.geometry_at(geometry_stage), oriented=issubclass(nodetype, ElementOBBNode))
 
             bounds = model_bounds
-            elements = (element for element in self.elements() if not is_geometry_empty(element.model_geometry))
+            elements = (element for element in geometric_elements if not is_geometry_empty(element.geometry_at(geometry_stage)))
         else:
-            elements = (element for element in self.elements() if not element.is_empty)
+            elements = (element for element in geometric_elements if not element.is_empty)
         bvh = ElementBVH.from_elements(
             elements,
             nodetype=nodetype,
@@ -1404,40 +1879,45 @@ class Model(Datastructure):
             self._bvh = bvh
         return bvh
 
-    def compute_contacts(self, tolerance: float = 1e-6, minimum_area: float = 1e-2, contacttype: type[Contact] = Contact) -> None:
-        """Compute the contacts between the block elements of this model.
-
-        Computing contacts is done independently of the existing interaction
-        edges. Derived contacts on existing edges are replaced atomically. An
-        edge created by this method is removed when its contact disappears,
-        unless it has subsequently acquired modifiers. Explicit interaction
-        edges are always preserved.
-
-        The search is conducted entirely based on the BVH of the elements contained in the model.
-        It is a spatial search that creates topological connections between elements based on their geometrical interaction.
+    def find_contacts(
+        self,
+        tolerance: float = 1e-6,
+        minimum_area: float = 1e-2,
+        contacttype: type[Contact] = Contact,
+        *,
+        geometry_stage: CollisionGeometryStage = "final",
+    ) -> list[ContactRecord]:
+        """Find contact regions as independent results for the selected geometry stage.
 
         Parameters
         ----------
         tolerance
-            The distance tolerance.
+            The absolute distance tolerance in model units.
         minimum_area
-            The minimum contact size.
+            The minimum contact area in squared model units.
         contacttype
             The contact class to use for the generated contacts.
+        geometry_stage
+            ``"model"`` for placed geometry before modifiers or
+            ``"final"`` for fully evaluated geometry.
+
+        Returns
+        -------
+        list[ContactRecord]
+            One snapshot per contacting element pair.
 
         Raises
         ------
         ValueError
-            If ``tolerance`` or ``minimum_area`` is negative.
+            If the geometry stage is unsupported, or if ``tolerance`` or
+            ``minimum_area`` is negative.
 
         Notes
         -----
-        Broad-phase candidates are found by expanding each element AABB by the
-        absolute ``tolerance``. Mesh-to-mesh and BRep-to-BRep pairs are
-        evaluated separately; mixed representation pairs are ignored.
-
-        All contact geometry is computed before the interaction graph is
-        changed. If one computation fails, the graph remains unchanged.
+        Both the spatial index and the contact computation use the selected
+        stage in model coordinates. The broad phase expands axis-aligned bounds
+        by the absolute tolerance. The narrow phase evaluates Mesh-to-Mesh and
+        BRep-to-BRep pairs. Existing interaction records are left intact.
 
         """
         if tolerance < 0:
@@ -1445,38 +1925,84 @@ class Model(Datastructure):
         if minimum_area < 0:
             raise ValueError("The minimum area should be greater than or equal to zero.")
 
-        elements = list(self.elements())
+        bvh = self.bvh_for(geometry_stage)
+        elements = [element for element in self.elements() if not isinstance(element, Group)]
         element_index = {id(element): index for index, element in enumerate(elements)}
-        results: dict[tuple[str, str], list[Contact]] = {}
+        results: list[ContactRecord] = []
 
         for index, element in enumerate(elements):
-            if element.is_empty:
+            if geometry_stage == "final" and element.is_empty:
                 continue
-            for neighbor in self.bvh.nearby_elements(element, tolerance=tolerance):
+            geometry_a = element.geometry_at(geometry_stage)
+            if not isinstance(geometry_a, (Mesh, Brep)):
+                continue
+            if geometry_stage == "model" and is_geometry_empty(geometry_a):
+                continue
+            bounds = element_geometry_bounds(geometry_a) if geometry_stage == "model" else None
+            for neighbor in bvh.nearby_elements(element, tolerance=tolerance, bounds=bounds):
                 neighbor_index = element_index[id(neighbor)]
                 if neighbor_index <= index:
                     continue
 
-                geometry_a = element.final_geometry
-                geometry_b = neighbor.final_geometry
+                geometry_b = neighbor.geometry_at(geometry_stage)
                 is_mesh_pair = isinstance(geometry_a, Mesh) and isinstance(geometry_b, Mesh)
                 is_brep_pair = isinstance(geometry_a, Brep) and isinstance(geometry_b, Brep)
                 if not (is_mesh_pair or is_brep_pair):
                     continue
 
-                contacts = element.compute_contacts(
-                    neighbor,
-                    tolerance=tolerance,
-                    minimum_area=minimum_area,
-                    contacttype=contacttype,
-                )
-                results[element.graphnode, neighbor.graphnode] = contacts
+                # Preserve the signature used by existing final-stage overrides.
+                if geometry_stage == "final":
+                    contacts = element.compute_contacts(neighbor, tolerance=tolerance, minimum_area=minimum_area, contacttype=contacttype)
+                else:
+                    contacts = element.compute_contacts(
+                        neighbor,
+                        tolerance=tolerance,
+                        minimum_area=minimum_area,
+                        contacttype=contacttype,
+                        geometry_stage=geometry_stage,
+                    )
+                if contacts:
+                    results.append(ContactRecord(str(element.guid), str(neighbor.guid), contacts, geometry_stage=geometry_stage))
 
+        return results
+
+    def compute_contacts(
+        self,
+        tolerance: float = 1e-6,
+        minimum_area: float = 1e-2,
+        contacttype: type[Contact] = Contact,
+        *,
+        geometry_stage: CollisionGeometryStage = "final",
+    ) -> None:
+        """Compute and store a new contact snapshot.
+
+        Parameters
+        ----------
+        tolerance
+            The absolute distance tolerance in model units.
+        minimum_area
+            The minimum contact area in squared model units.
+        contacttype
+            The contact class to use for the generated contacts.
+        geometry_stage
+            ``"model"`` for placed geometry before modifiers or
+            ``"final"`` for fully evaluated geometry.
+
+        Notes
+        -----
+        The previous computed contacts are replaced only after the query
+        succeeds. Supplied contacts, explicit relationships, and modifiers
+        are preserved.
+
+        See Also
+        --------
+        [`Model.find_contacts`][compas_model.models.model.Model.find_contacts]
+            Return contact results without storing them.
+
+        """
+        results = self.find_contacts(tolerance, minimum_area, contacttype, geometry_stage=geometry_stage)
         for record in list(self.contact_records()):
-            self.remove_interaction_record(record)
-
-        for (u, v), contacts in results.items():
-            if contacts:
-                a = self.element_by_guid(u)
-                b = self.element_by_guid(v)
-                self.set_contacts(a, b, contacts)
+            if record.geometry_stage is not None:
+                self.remove_interaction_record(record)
+        for record in results:
+            self._add_interaction_record(record)

@@ -13,7 +13,7 @@ packages such as COMPAS Timber and COMPAS DEM.
 
 1. [Install the core package and any optional capabilities](installation.md).
 2. [Build and inspect a small model](tutorial.md).
-3. Browse the [executable examples](examples/index.md).
+3. Browse the [usage examples](examples/index.md).
 4. Consult the [API reference](reference/compas_model.models.md) for detailed
    interfaces.
 

@@ -1,8 +1,8 @@
 # Sectioning infrastructure
 
 Sectioning uses the same oriented `PlanarRegion` geometry as contact detection.
-The backend-independent result model and separate Mesh and native OCC BRep
-backends are implemented. Representations are never mixed during sectioning.
+The result model supports Mesh and native BRep computation. Each element is
+cut in its own representation, including in models that contain both types.
 
 ## Oriented-plane convention
 
@@ -42,6 +42,28 @@ The public backend functions follow the same distinction:
 
 - `section_mesh` and `section_brep` return `SectionElementResult`;
 - `clip_mesh` and `clip_brep` return `ClipElementResult`.
+
+## Cutting a model
+
+Use [`Model.section`][compas_model.models.model.Model.section] or
+[`Model.clip`][compas_model.models.model.Model.clip] with a cutting frame in model
+coordinates. The default geometry stage includes features, model and hierarchy
+placement, and modifiers. `geometry_stage="model"` evaluates the same placement
+before interaction modifiers. The tolerance uses the model's length unit and
+`minimum_area` uses its squared unit.
+
+An omitted `elements` argument cuts all model elements. An explicit iterable
+defines the scope and order. The first occurrence of each element supplies the
+result position. An explicit group does not expand into its descendants. Pass
+the group members to cut only that branch. Geometry-free groups and empty
+geometry at the requested stage contribute no records. Each evaluated element
+contributes its classification and source GUID, including elements entirely on
+one side of the plane. An empty scope returns an empty result.
+
+The model operation dispatches directly to the existing Mesh or BRep backend.
+The results can be inspected or saved independently of the model. Desktop's
+interactive plane preview uses the display tessellation and has a separate
+export path for drawings and images. See [models in Desktop](viewer.md) for the preview workflow.
 
 ## Result model
 
@@ -111,18 +133,18 @@ copied into a clip result.
 
 ## BRep methodology
 
-`intersection_brep_plane` requires a native COMPAS OCC BRep. Open CASCADE's
-`BRepAlgoAPI_Section` computes the section edges against an infinite planar
-face. Those edges remain exact in the backend result, but `PlanarRegion`
-boundaries are polygonal by design. Each native edge is therefore sampled with
+`intersection_brep_plane` calls the public COMPAS `Brep.slice` operation.
+COMPAS OCCT and COMPAS OCC use Open CASCADE's `BRepAlgoAPI_Section` to compute
+the native intersection edges against an infinite planar face. `PlanarRegion`
+boundaries are polygonal. Each native edge is sampled with
 `curve_samples` points and passed through the same plane-local welding, ring
 nesting, and open-chain reconstruction used by mesh section curves. Increasing
 `curve_samples` improves curved-region area accuracy without changing the
 native section operation.
 
-`section_brep` stops after producing the planar result. `clip_brep` uses OCC
-shape splitting and retains the negative half-space; reversing the plane retains
-the positive side. The resulting solids are natively capped by OCC. Uncapped
+`section_brep` stops after producing the planar result. `clip_brep` calls the
+public COMPAS `Brep.trimmed` operation and retains the negative half-space.
+Reversing the plane retains the positive side. Open CASCADE caps the resulting solids. Uncapped
 intersected BRep output is currently unsupported and raises
 `NotImplementedError` rather than silently returning capped geometry. A wholly
 behind BRep does not require splitting and can therefore be returned regardless
@@ -152,4 +174,5 @@ plane validation, tangent cases, whole-half-space cases, and invalid options:
 pytest tests/test_geometry_section.py
 pytest tests/test_geometry_mesh_section.py
 pytest tests/test_geometry_brep_section.py
+pytest tests/test_model_section.py
 ```

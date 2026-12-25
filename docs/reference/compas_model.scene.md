@@ -1,5 +1,9 @@
 # Scene
 
+## Contact object
+
+::: compas_model.scene.contactobject
+
 ## Element object
 
 ::: compas_model.scene.elementobject

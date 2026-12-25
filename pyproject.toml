@@ -30,27 +30,23 @@ classifiers = [
 ]
 dependencies = [
     "compas>=3.0.0,<4",
-    "mapbox-earcut >=2,<3",
+    "compas_occt>=0.2.0,<0.3",
     "numpy>=1.26",
-    "scipy>=1.11.4",
     "shapely >=2.1",
 ]
 
 [project.optional-dependencies]
-viz = ["compas_viewer"]
+viz = ["compas_desktop>=0.1.0,<0.2"]
 collision = ["coal >=3.0,<4.0"]
 
 [dependency-groups]
 dev = [
-    "build>=1.2",
     "bump-my-version>=1.2",
     "invoke>=2.2",
-    "packaging>=24",
     "pyright==1.1.414",
     "pytest>=8",
     "pytest-dependency>=0.6",
     "ruff>=0.14",
-    "twine>=6",
 ]
 docs = [
     { include-group = "dev" },
@@ -82,8 +78,9 @@ Issues = "https://github.com/blockresearchgroup/compas_model/issues"
 Forum = "https://forum.compas-framework.org/"
 
 [tool.uv.sources]
-compas = { git = "https://github.com/compas-dev/compas.git", rev = "9f4db763d2de0dd9bcddabd29e63bb047ac20385" }
-compas-viewer = { git = "https://github.com/compas-dev/compas_viewer.git", rev = "ff9c36e6400ddc9cfcb541d55f4613c0479a8cd1" }
+compas = { git = "https://github.com/compas-dev/compas.git", rev = "initiative/scene-viewer-prototype" }
+compas-desktop = { git = "https://github.com/compas-dev/compas_desktop.git", rev = "d4ab3e8bf0f444390940094295f4ac87f04658b8" }
+compas-occt = { git = "https://github.com/compas-dev/compas_occt.git", rev = "8c2322da5fa4337a682bb86631496ec605885666" }
 
 # ============================================================================
 # setuptools config
@@ -145,7 +142,7 @@ replace = "[{new_version}] {now:%Y-%m-%d}"
 line-length = 179
 indent-width = 4
 target-version = "py312"
-extend-include = ["examples/**/*.py", "docs/examples/**/*.py"]
+extend-include = ["scripts/**/*.py", "docs/examples/**/*.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I"]
@@ -161,7 +158,7 @@ known-first-party = [
     "compas",
     "compas_assembly",
     "compas_model",
-    "compas_viewer",
+    "compas_desktop",
 ]
 
 [tool.ruff.lint.pydocstyle]
@@ -175,12 +172,12 @@ docstring-code-format = true
 docstring-code-line-length = "dynamic"
 
 [tool.pyright]
-include = ["src/compas_model", "examples", "docs/examples", "tests/typing"]
+include = ["src/compas_model", "scripts", "docs/examples", "tests/typing"]
 pythonVersion = "3.12"
 executionEnvironments = [
-    { root = "examples/collision_detection", extraPaths = ["src", "examples", "examples/collision_detection"] },
-    { root = "examples/contact_detection", extraPaths = ["src", "examples", "examples/contact_detection"] },
-    { root = "examples/sectioning", extraPaths = ["src", "examples", "examples/sectioning"] },
-    { root = "examples", extraPaths = ["src", "examples"] },
+    { root = "scripts/collision_detection", extraPaths = ["src", "scripts", "scripts/collision_detection"] },
+    { root = "scripts/contact_detection", extraPaths = ["src", "scripts", "scripts/contact_detection"] },
+    { root = "scripts/sectioning", extraPaths = ["src", "scripts", "scripts/sectioning"] },
+    { root = "scripts", extraPaths = ["src", "scripts"] },
     { root = "src", extraPaths = ["src"] },
 ]

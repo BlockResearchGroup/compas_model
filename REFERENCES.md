@@ -1,8 +1,7 @@
 # References
 
-This list records sources that inform implemented collision functionality or a
-clearly identified planned precise phase. A citation does not imply that every
-optimization described by the source is implemented.
+This list records sources for implemented geometry operations, worked examples,
+and planned collision functionality.
 
 ## Implemented foundations
 
@@ -66,14 +65,15 @@ optimization described by the source is implemented.
 
 12. Open CASCADE Technology. “BOPAlgo_Splitter Class Reference.”
     [OCCT API documentation](https://dev.opencascade.org/doc/refman/html/class_b_o_p_algo___splitter.html).
-    Documents the native splitting operation wrapped by COMPAS OCC for retained
-    BRep half-spaces.
+    Documents the native splitting operation used for retained BRep half-spaces.
+    [COMPAS OCCT](https://github.com/compas-dev/compas_occt) supplies the
+    native operations to the public COMPAS BRep API through plugins.
 
 13. Mapbox contributors. “Earcut.”
     [Algorithm repository](https://github.com/mapbox/earcut) and
     [Python bindings](https://github.com/skogler/mapbox_earcut_python).
-    Provides the modified ear-clipping implementation used for triangulating
-    polygonal render faces, including faces with holes.
+    Core COMPAS uses Earcut in its polygon triangulation, including planar
+    regions with holes. Model delegates triangulation to Core.
 
 14. Open CASCADE Technology. “BRepMesh_IncrementalMesh Class Reference.”
     [OCCT API documentation](https://dev.opencascade.org/doc/refman/html/class_b_rep_mesh___incremental_mesh.html).
@@ -87,4 +87,18 @@ optimization described by the source is implemented.
    [Author-hosted paper](https://my.eng.utah.edu/~cs6965/papers/MT97.pdf).
    The existing ray-triangle primitive follows this method and can support
    triangle-level queries.
+
+## Form finding
+
+16. Schek, H.-J. (1974). “The force density method for form finding and
+    computation of general networks.” *Computer Methods in Applied Mechanics
+    and Engineering*, 3(1), 115–134.
+    [Publisher page](https://www.sciencedirect.com/science/article/pii/0045782574900450).
+    Derives the linear network equilibrium equations used in the tensile
+    canopy example.
+
+17. Block Research Group. “Solvers and loads.”
+    [COMPAS FD solver documentation](https://github.com/BlockResearchGroup/compas_fd/blob/initiative/compas3-foundations/docs/tutorial.md).
+    Documents the vertex, edge, and force density inputs and the residuals
+    returned by `fd_numpy`.
 

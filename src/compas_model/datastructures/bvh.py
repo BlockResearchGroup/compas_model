@@ -15,14 +15,14 @@ from compas.geometry import Line
 from compas.geometry import Point
 from compas.geometry import Polyhedron
 from compas.geometry import Sphere
+from compas.geometry import aabb_from_points
 from compas.geometry import centroid_points
-from compas_model.geometry import aabb_from_points
-from compas_model.geometry import is_intersection_aabb_aabb
-from compas_model.geometry import is_intersection_box_box
-from compas_model.geometry import is_intersection_line_aabb
-from compas_model.geometry import is_intersection_line_box
-from compas_model.geometry import is_intersection_sphere_box
-from compas_model.geometry import pca_box
+from compas.geometry import is_intersection_aabb_aabb
+from compas.geometry import is_intersection_box_box
+from compas.geometry import is_intersection_line_aabb
+from compas.geometry import is_intersection_line_box
+from compas.geometry import is_intersection_sphere_box
+from compas.geometry import pca_box
 
 T = TypeVar("T")
 U = TypeVar("U")

@@ -1,10 +1,12 @@
-"""Validate plugin discovery from an installed COMPAS Model wheel."""
+"""Verify packaging and plugin discovery from an installed Model wheel."""
 
 import sys
+from email.parser import Parser
 from importlib.metadata import distribution
 from importlib.util import find_spec
 
 from compas.geometry import Box
+from compas.geometry import Frame
 from compas.plugins import ExtensionPoint
 from compas.plugins import PluginManager
 from compas.scene import Scene
@@ -14,7 +16,14 @@ from compas_model.scene import ElementObject
 from compas_model.scene import ModelObject
 
 
-entry_points = [entry_point for entry_point in distribution("compas_model").entry_points if entry_point.group == "compas.plugins"]
+model_distribution = distribution("compas_model")
+wheel = Parser().parsestr(model_distribution.read_text("WHEEL") or "")
+assert wheel["Root-Is-Purelib"] == "true"
+assert wheel.get_all("Tag") == ["py3-none-any"]
+assert model_distribution.locate_file("compas_model/py.typed").is_file()
+assert {"viz", "collision"} <= set(model_distribution.metadata.get_all("Provides-Extra", []))
+
+entry_points = [entry_point for entry_point in model_distribution.entry_points if entry_point.group == "compas.plugins"]
 assert [(entry_point.name, entry_point.value) for entry_point in entry_points] == [("compas_model", "compas_model.plugins")]
 
 manager = PluginManager(entry_points_provider=lambda *, group: entry_points)
@@ -34,52 +43,60 @@ assert [(implementation.id, implementation.spec.requires) for implementation in 
     ("compas_model.plugins.register_scene_objects", ()),
 ]
 assert [(implementation.id, implementation.spec.requires) for implementation in manager.registry[operation_factory]] == [
-    ("compas_model.plugins.register_scene_operations", ("compas_viewer",)),
+    ("compas_model.plugins.register_scene_operations", ("compas_desktop",)),
 ]
 
-with_viewer = sys.argv[1:] == ["--viewer"]
-assert (find_spec("compas_viewer") is not None) == with_viewer
+with_desktop = "--desktop" in sys.argv[1:]
+with_collision = "--collision" in sys.argv[1:]
+assert (find_spec("compas_desktop") is not None) == with_desktop
+assert (find_spec("coal") is not None) == with_collision
 assert manager.select(type_factory) is not None
-assert bool(manager.collect(operation_factory)) == with_viewer
+assert bool(manager.collect(operation_factory)) == with_desktop
 assert not [
     name
     for name in sys.modules
-    if name == "compas_viewer"
-    or name.startswith("compas_viewer.")
+    if name == "compas_desktop"
+    or name.startswith("compas_desktop.")
     or name == "PySide6"
     or name.startswith("PySide6.")
     or name == "OpenGL"
     or name.startswith("OpenGL.")
-    or name == "compas_model.viewer"
-    or name.startswith("compas_model.viewer.")
+    or name == "compas_model.desktop"
+    or name.startswith("compas_model.desktop.")
 ]
 
 model = Model()
 element = model.add_element(MeshElement(Box().to_polygonal_surface().to_mesh()))
+other = model.add_element(MeshElement(Box(frame=Frame([0.25, 0, 0])).to_polygonal_surface().to_mesh()))
+assert list(model.collisions()) == [(element, other)]
+assert "coal" not in sys.modules
+if with_collision:
+    assert list(model.collisions(precision="precise")) == [(element, other)]
+    assert "coal" in sys.modules
+else:
+    try:
+        list(model.collisions(precision="precise"))
+    except ImportError as error:
+        assert "compas_model[collision]" in str(error)
+    else:
+        raise AssertionError("Precise mesh collision should require Coal.")
+model.remove_element(other)
 scene = Scene()
 root = scene.add(model)
-child = scene.add(element, parent=root)
+(elements,) = root.children
+(child,) = elements.children
+assert child.element is element
+assert set(scene.item_store) == {model.guid}
 assert type(root) is ModelObject
 assert type(child) is ElementObject
-assert root.children == (child,)
-assert not any(name.split(".")[0] in {"PySide6", "OpenGL"} for name in sys.modules)
-assert "compas_model.viewer" not in sys.modules
+assert elements.name == "Elements"
+if not with_desktop:
+    assert not any(name.split(".")[0] in {"PySide6", "OpenGL"} for name in sys.modules)
+    assert "compas_model.desktop" not in sys.modules
 
-if with_viewer:
-    from compas_model.viewer.elementobject import ElementObject as ElementRenderer
-    from compas_viewer.scene import ViewerScene
+if with_desktop:
+    from compas_desktop.rendering import SceneRenderer
 
-    view_scene = ViewerScene()
-    view_root = view_scene.add(model)
-    view_child = view_scene.add(element, parent=view_root)
-    view_scene.prepare()
-    renderer = view_scene.render_object(view_child)
-    assert isinstance(renderer, ElementRenderer)
-    assert renderer.sceneobject is view_child
-    geometry = renderer.render_geometry
-    assert geometry is not None
-    view_scene.prepare()
-    assert view_scene.render_object(view_child).render_geometry is geometry
-    view_scene.clear_object(view_child)
-    assert view_child.guid not in view_scene.render_objects
-    assert view_scene.object(view_child.guid) is view_child
+    drawing = SceneRenderer().draw(scene)
+    assert child.guid in drawing.object_guids
+    assert len(drawing.vertices) == 36

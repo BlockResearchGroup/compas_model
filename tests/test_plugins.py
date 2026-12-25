@@ -52,7 +52,7 @@ def test_candidate_entry_point_matches_direct_plugin_registration():
         ("compas_model.plugins.register_scene_objects", ()),
     ]
     assert plugin_contract(installed)[OPERATIONS_EXTENSION] == [
-        ("compas_model.plugins.register_scene_operations", ("compas_viewer",)),
+        ("compas_model.plugins.register_scene_operations", ("compas_desktop",)),
     ]
 
 
@@ -83,14 +83,14 @@ assert manager.load_plugins() == 2
 unexpected = sorted(
     name
     for name in sys.modules
-    if name == "compas_viewer"
-    or name.startswith("compas_viewer.")
+    if name == "compas_desktop"
+    or name.startswith("compas_desktop.")
     or name == "PySide6"
     or name.startswith("PySide6.")
     or name == "OpenGL"
     or name.startswith("OpenGL.")
-    or name == "compas_model.viewer"
-    or name.startswith("compas_model.viewer.")
+    or name == "compas_model.desktop"
+    or name.startswith("compas_model.desktop.")
 )
 assert not unexpected, unexpected
 """
@@ -107,7 +107,7 @@ def test_model_scene_roundtrip_restores_stable_types_and_hierarchy(monkeypatch):
     from compas.scene import context
     from compas_model.elements import Group
     from compas_model.models import Model
-    from compas_model.scene import ElementObject
+    from compas_model.scene import ElementGroupObject
     from compas_model.scene import ModelObject
 
     monkeypatch.setattr(context, "SCENEOBJECT_TYPES", dict(context.SCENEOBJECT_TYPES))
@@ -117,15 +117,23 @@ def test_model_scene_roundtrip_restores_stable_types_and_hierarchy(monkeypatch):
     element = model.add_element(Group(name="Assembly"))
     scene = Scene()
     root = scene.add(model)
-    child = scene.add(element, parent=root)
+    (elements,) = root.children
+    (child,) = elements.children
+    assert elements.name == "Elements"
+    assert child.element is element
+    assert type(Scene().add(element)) is ElementGroupObject
+    assert set(scene.item_store) == {model.guid}
 
     restored = json_loads(json_dumps(scene))
-    restored.bind_many([model, element])
+    restored_model = json_loads(json_dumps(model))
+    restored.bind(restored_model)
     restored_root = restored.object(root.guid)
     restored_child = restored.object(child.guid)
 
     assert type(restored_root) is ModelObject
-    assert type(restored_child) is ElementObject
-    assert restored_root.item is model
-    assert restored_child.item is element
-    assert restored_root.children == (restored_child,)
+    assert type(restored_child) is ElementGroupObject
+    assert restored_root.item is restored_model
+    assert restored_child.element is restored_model.element_by_guid(str(element.guid))
+    (restored_elements,) = restored_root.children
+    assert restored_elements.name == "Elements"
+    assert restored_elements.children == (restored_child,)

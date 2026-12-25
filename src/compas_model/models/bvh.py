@@ -5,13 +5,13 @@ from typing import TYPE_CHECKING
 from typing import Optional
 
 from compas.geometry import Box
+from compas.geometry import aabb_from_points
+from compas.geometry import pca_box
 from compas_model.datastructures import BVH
 from compas_model.datastructures import AABBNode
 from compas_model.datastructures import BVHNode
 from compas_model.datastructures import BVHObject
 from compas_model.datastructures import OBBNode
-from compas_model.geometry import aabb_from_points
-from compas_model.geometry import pca_box
 
 if TYPE_CHECKING:
     from compas_model.elements import Element
@@ -85,7 +85,7 @@ class ElementBVH(BVH["Element"]):
         for object_a, object_b in self.overlap_pairs(other, self_collision=self_collision):
             yield object_a.payload, object_b.payload
 
-    def nearby_elements(self, element: "Element", tolerance: float = 0.0) -> Iterator["Element"]:
+    def nearby_elements(self, element: "Element", tolerance: float = 0.0, *, bounds: Box | None = None) -> Iterator["Element"]:
         """Yield elements whose bounds are within an absolute distance of an element.
 
         Parameters
@@ -94,6 +94,8 @@ class ElementBVH(BVH["Element"]):
             The element around which to search.
         tolerance
             The absolute search distance.
+        bounds
+            The axis-aligned query bounds. Defaults to the element's final AABB.
 
         Yields
         ------
@@ -114,7 +116,7 @@ class ElementBVH(BVH["Element"]):
         """
         if tolerance < 0:
             raise ValueError("The tolerance should be greater than or equal to zero.")
-        bounds = element.aabb
+        bounds = element.aabb if bounds is None else bounds
         query = Box(
             bounds.xsize + 2 * tolerance,
             bounds.ysize + 2 * tolerance,

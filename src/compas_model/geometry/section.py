@@ -1,15 +1,16 @@
 from collections.abc import Iterable
 from typing import Literal
+from typing import Self
+from typing import cast
 
 from compas.data import Data
 from compas.datastructures import Mesh
 from compas.geometry import Brep
 from compas.geometry import Frame
+from compas.geometry import PlanarRegion
 from compas.geometry import Point
 from compas.geometry import Polyline
 from compas.geometry import Transformation
-
-from .planar_region import PlanarRegion
 
 SectionClassification = Literal["front", "behind", "intersecting", "coplanar"]
 SectionRepresentation = Literal["mesh", "brep"]
@@ -79,7 +80,7 @@ class SectionElementResult(Data):
         """list[Polyline]: Closed region boundaries followed by open curves."""
         outlines = []
         for region in self.regions:
-            for polygon in [region.exterior, *region.holes]:
+            for polygon in region.boundaries:
                 outlines.append(Polyline([*polygon.points, polygon.points[0]]))
         return [*outlines, *self.open_curves]
 
@@ -148,7 +149,7 @@ class SectionResult(Data):
     def _validate_section_geometry(self) -> None:
         for element in self.elements:
             points = [
-                *(point for region in element.regions for point in region.points),
+                *(point for region in element.regions for boundary in region.boundaries for point in boundary.points),
                 *(point for curve in element.open_curves for point in curve.points),
             ]
             if any(abs(self.signed_distance(point)) > self.tolerance for point in points):
@@ -235,6 +236,14 @@ class ClipElementResult(Data):
         self.section = section.copy()
         self.geometry = geometry.copy() if geometry is not None else None
 
+    def copy(self, cls: type[Data] | None = None, copy_guid: bool = False) -> Self:
+        """Copy the section and retained geometry through their native copy methods."""
+        target = cast(type[Self], cls or type(self))
+        result = target.__from_data__(self.__data__)
+        if copy_guid:
+            result._guid = self.guid
+        return result
+
     @property
     def source_guid(self) -> str:
         """str: GUID of the source element."""
@@ -287,6 +296,14 @@ class ClipResult(Data):
         self.tolerance = float(tolerance)
         self.cap = bool(cap)
         SectionResult(self.frame, [element.section for element in self.elements], tolerance=self.tolerance)
+
+    def copy(self, cls: type[Data] | None = None, copy_guid: bool = False) -> Self:
+        """Copy the frame and each element clip, including native BReps."""
+        target = cast(type[Self], cls or type(self))
+        result = target.__from_data__(self.__data__)
+        if copy_guid:
+            result._guid = self.guid
+        return result
 
     @property
     def section(self) -> SectionResult:

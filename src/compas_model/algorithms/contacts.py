@@ -3,8 +3,10 @@ import numpy as np
 from compas.datastructures import Mesh
 from compas.geometry import Brep
 from compas.geometry import Frame
+from compas.geometry import PlanarRegion
 from compas.geometry import Polygon
 from compas.geometry import bestfit_frame
+from compas.geometry import is_coplanar
 from compas.linalg import cross_vectors
 from compas.linalg import dot_vectors
 from compas.linalg import length_vector
@@ -12,8 +14,7 @@ from compas.tolerance import TOL
 from compas.typing import PointsLike
 from compas.typing import VectorLike
 from compas_model.geometry import NonCoplanarRegionsError
-from compas_model.geometry import PlanarRegion
-from compas_model.geometry import intersection_planar_region_planar_region
+from compas_model.geometry.planar_intersection import _intersect_boundaries
 from compas_model.interactions import Contact
 
 
@@ -123,7 +124,7 @@ def mesh_mesh_contacts(
             if not is_opposite_normal_normal(a_normal, b_normal):
                 continue
 
-            regions = polygon_polygon_overlap(a_points, b_points, a_normal, tolerance, minimum_area)  # type: ignore
+            regions = _polygon_polygon_overlap(Polygon(a_points), Polygon(b_points), a_normal, tolerance, minimum_area)
             contacts.extend(_contacts_from_regions(regions, contacttype))
 
     return contacts
@@ -183,23 +184,22 @@ def brep_brep_contacts(
 
     deflection = deflection or TOL.lineardeflection
 
-    # the parameter name linear_deflection is specific to OCC
-    a_faces, b_faces = a.overlap(b, linear_deflection=deflection, tolerance=tolerance)  # type: ignore
+    a_faces, b_faces = a.overlap(b, linear_deflection=deflection, tolerance=tolerance)
 
     if a_faces and b_faces:
         for a_face in a_faces:
             if a_face.area < minimum_area:
                 continue
 
-            a_polygons: list[Polygon] = a_face.to_polygons()  # type: ignore[reportAttributeAccessIssue]
-            a_normal = a_polygons[0].normal().unitized()
+            a_polygons = a_face.to_polygons()
+            a_normal = a_polygons[0].plane.normal
 
             for b_face in b_faces:
                 if b_face.area < minimum_area:
                     continue
 
-                b_polygons: list[Polygon] = b_face.to_polygons()  # type: ignore[reportAttributeAccessIssue]
-                b_normal = b_polygons[0].normal().unitized()
+                b_polygons = b_face.to_polygons()
+                b_normal = b_polygons[0].plane.normal
 
                 if not is_opposite_normal_normal(a_normal, b_normal):
                     continue
@@ -256,7 +256,7 @@ def polygon_polygon_overlap(
     _validate_contact_options(tolerance, minimum_area)
     polygon_a = Polygon(a_points)
     polygon_b = Polygon(b_points)
-    return _polygon_polygon_overlap(polygon_a, polygon_b, normal, tolerance, minimum_area)
+    return [region for region, _ in _polygon_polygon_overlap(polygon_a, polygon_b, normal, tolerance, minimum_area)]
 
 
 def _polygon_polygon_overlap(
@@ -267,27 +267,25 @@ def _polygon_polygon_overlap(
     minimum_area: float,
     a_holes: list[Polygon] | None = None,
     b_holes: list[Polygon] | None = None,
-) -> list[PlanarRegion]:
+) -> list[tuple[PlanarRegion, Frame]]:
+    a = [polygon_a, *(a_holes or [])]
+    b = [polygon_b, *(b_holes or [])]
+    if not all(is_coplanar([point for polygon in boundaries for point in polygon.points], tol=TOL.absolute) for boundaries in (a, b)):
+        return []
     point, xaxis, yaxis = bestfit_frame(polygon_a.points)
     frame = Frame(point, xaxis, yaxis)
     if frame.zaxis.dot(normal) < 0:
         frame.invert()
 
     try:
-        region_a = PlanarRegion(polygon_a, holes=a_holes, frame=frame)
-        region_b = PlanarRegion(polygon_b, holes=b_holes)
-        return intersection_planar_region_planar_region(
-            region_a,
-            region_b,
-            tolerance=tolerance,
-            minimum_area=minimum_area,
-        )
+        regions = _intersect_boundaries(a, b, frame, tolerance, minimum_area)
     except NonCoplanarRegionsError:
         return []
+    return [(region, Frame(region.centroid, frame.xaxis, frame.yaxis)) for region in regions]
 
 
-def _contacts_from_regions(regions: list[PlanarRegion], contacttype: type[Contact]) -> list[Contact]:
-    return [contacttype(region) for region in regions]
+def _contacts_from_regions(regions: list[tuple[PlanarRegion, Frame]], contacttype: type[Contact]) -> list[Contact]:
+    return [contacttype._from_computed_region(region, frame) for region, frame in regions]
 
 
 def _validate_contact_options(tolerance: float, minimum_area: float) -> None:

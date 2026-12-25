@@ -1,14 +1,15 @@
 from collections.abc import Mapping
 from typing import Any
-from typing import cast
 
 from compas.colors import Color
 from compas.colors import ColorDict
 from compas.colors.color import ColorInput
+from compas.scene import Group as SceneGroup
 from compas.scene import SceneObject
 from compas.scene import SceneStateField
 from compas.scene.descriptors.colordict import ColorDictAttribute
 from compas_model.elements import Element
+from compas_model.models import Model
 
 type _ColorSpec = Mapping[Any, ColorInput] | Color | ColorDict | None
 
@@ -18,6 +19,8 @@ class ElementObject(SceneObject):
 
     Parameters
     ----------
+    element_guid
+        Member GUID when the bound scene item is the owning Model.
     vertexcolor
         Vertex colors.
     edgecolor
@@ -34,26 +37,25 @@ class ElementObject(SceneObject):
         Flag for showing or hiding the edges.
     show_faces
         Flag for showing or hiding the faces.
-    pointcolor, linecolor, surfacecolor, pointsize, linewidth, show_points, show_lines, show_surfaces
-        Presentation options passed by Viewer when adding an element.
     **kwargs
         Additional keyword arguments for the base scene object.
 
     """
 
-    vertexcolor = ColorDictAttribute(default=Color.black())
-    edgecolor = ColorDictAttribute(default=Color.black())
-    facecolor = ColorDictAttribute(default=Color.white())
+    vertexcolor = ColorDictAttribute(inherit="vertexcontrastcolor")
+    edgecolor = ColorDictAttribute(inherit="contrastcolor")
+    facecolor = ColorDictAttribute(inherit="color")
     __scene_state_namespace__ = "compas_model.scene.ElementObject"
     __scene_state_fields__ = (
-        SceneStateField("vertexcolor", ColorDict, required=False),
-        SceneStateField("edgecolor", ColorDict, required=False),
-        SceneStateField("facecolor", ColorDict, required=False),
-        SceneStateField("vertexsize", (int, float), default=1.0, required=False),
-        SceneStateField("edgewidth", (int, float), default=1.0, required=False),
-        SceneStateField("show_vertices", bool, default=False, required=False),
-        SceneStateField("show_edges", bool, default=True, required=False),
-        SceneStateField("show_faces", bool, default=True, required=False),
+        SceneStateField("element_guid", (str, type(None)), default=None, required=False, omit_default=True),
+        SceneStateField("vertexcolor", ColorDict, required=False, editable=True),
+        SceneStateField("edgecolor", ColorDict, required=False, editable=True),
+        SceneStateField("facecolor", ColorDict, required=False, editable=True),
+        SceneStateField("vertexsize", (int, float), default=1.0, required=False, editable=True),
+        SceneStateField("edgewidth", (int, float), default=1.0, required=False, editable=True),
+        SceneStateField("show_vertices", bool, default=False, required=False, editable=True),
+        SceneStateField("show_edges", bool, default=True, required=False, editable=True),
+        SceneStateField("show_faces", bool, default=True, required=False, editable=True),
     )
 
     def __init__(
@@ -66,29 +68,31 @@ class ElementObject(SceneObject):
         show_vertices: bool = False,
         show_edges: bool = True,
         show_faces: bool = True,
-        *,
-        pointcolor: _ColorSpec = None,
-        linecolor: _ColorSpec = None,
-        surfacecolor: _ColorSpec = None,
-        pointsize: float | None = None,
-        linewidth: float | None = None,
-        show_points: bool | None = None,
-        show_lines: bool | None = None,
-        show_surfaces: bool | None = None,
+        element_guid: str | None = None,
         **kwargs: Any,
     ) -> None:
         super().__init__(**kwargs)
 
-        self.vertexcolor = vertexcolor if vertexcolor is not None else pointcolor
-        self.edgecolor = edgecolor if edgecolor is not None else linecolor
-        self.facecolor = facecolor if facecolor is not None else surfacecolor
-        self.vertexsize = vertexsize if pointsize is None else pointsize
-        self.edgewidth = edgewidth if linewidth is None else linewidth
-        self.show_vertices = show_vertices if show_points is None else show_points
-        self.show_edges = show_edges if show_lines is None else show_lines
-        self.show_faces = show_faces if show_surfaces is None else show_surfaces
+        self.element_guid = element_guid
+        self.vertexcolor = vertexcolor
+        self.edgecolor = edgecolor
+        self.facecolor = facecolor
+        self.vertexsize = vertexsize
+        self.edgewidth = edgewidth
+        self.show_vertices = show_vertices
+        self.show_edges = show_edges
+        self.show_faces = show_faces
 
     @property
     def element(self) -> Element:
         """Element: The represented element."""
-        return cast(Element, self.item)
+        item = self.item
+        if isinstance(item, Model) and self.element_guid is not None:
+            return item.element_by_guid(self.element_guid)
+        if isinstance(item, Element) and self.element_guid is None:
+            return item
+        raise TypeError("An element occurrence requires an Element or a Model with an element GUID.")
+
+
+class ElementGroupObject(ElementObject, SceneGroup):
+    """Keep a model group bound to its element and use standard scene-group behavior."""

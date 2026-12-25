@@ -11,7 +11,7 @@ from compas.geometry import Polyline
 from compas.geometry import Translation
 from compas_model.geometry import ClipElementResult
 from compas_model.geometry import ClipResult
-from compas_model.geometry import PlanarRegion
+from compas.geometry import PlanarRegion
 from compas_model.geometry import SectionClassification
 from compas_model.geometry import SectionElementResult
 from compas_model.geometry import SectionRepresentation
@@ -19,10 +19,7 @@ from compas_model.geometry import SectionResult
 
 
 def square_region(z=0.0):
-    return PlanarRegion(
-        Polygon([[0, 0, z], [1, 0, z], [1, 1, z], [0, 1, z]]),
-        frame=Frame([0, 0, z]),
-    )
+    return PlanarRegion([[0, 0, z], [1, 0, z], [1, 1, z], [0, 1, z]])
 
 
 def test_section_result_empty_defaults():
@@ -62,7 +59,7 @@ def test_section_result_classifies_signed_distance_with_tolerance():
 def test_section_result_serialization_preserves_regions_holes_curves_and_geometry():
     exterior = Polygon([[0, 0, 0], [4, 0, 0], [4, 4, 0], [0, 4, 0]])
     hole = Polygon([[1, 1, 0], [1, 3, 0], [3, 3, 0], [3, 1, 0]])
-    region = PlanarRegion(exterior, holes=[hole], frame=Frame.worldXY())
+    region = PlanarRegion(exterior, holes=[hole])
     element = SectionElementResult(
         "block-a",
         "intersecting",
@@ -87,6 +84,22 @@ def test_section_result_serialization_preserves_regions_holes_curves_and_geometr
     assert restored.regions[0].area == pytest.approx(12.0)
     assert len(restored.open_curves) == 1
     assert len(restored.outlines) == 3
+
+
+def test_legacy_section_decodes_duplicate_region_as_core_geometry():
+    frame = Frame.worldXY()
+    region = square_region()
+    element = SectionElementResult("a", "intersecting", "mesh")
+    legacy = {
+        "dtype": "compas_model.geometry/PlanarRegion",
+        "data": {"exterior": region.outer, "holes": [], "frame": frame},
+    }
+    data = element.__jsondump__()
+    data["data"]["regions"] = [legacy]
+    restored = json_loads(json_dumps(data))
+
+    assert type(restored.regions[0]) is PlanarRegion
+    assert restored.regions[0].centroid == Point(0.5, 0.5, 0)
 
 
 def test_clip_element_result_takes_geometry_snapshot():
@@ -135,13 +148,12 @@ def test_section_element_result_rejects_invalid_classification_and_representatio
         SectionElementResult("a", "front", cast(SectionRepresentation, "invalid"))
 
 
-def test_clip_element_result_rejects_geometry_representation_mismatch():
-    pytest.importorskip("compas_occ")
-
-    with pytest.raises(TypeError, match="match"):
-        ClipElementResult(SectionElementResult("a", "behind", "mesh"), Box().to_brep())
+def test_clip_element_result_rejects_geometry_representation_mismatch(brep_available):
     with pytest.raises(TypeError, match="match"):
         ClipElementResult(SectionElementResult("a", "behind", "brep"), Box().to_polygonal_surface().to_mesh())
+    if brep_available:
+        with pytest.raises(TypeError, match="match"):
+            ClipElementResult(SectionElementResult("a", "behind", "mesh"), Box().to_brep())
 
 
 def test_clip_result_serialization_and_section_view():

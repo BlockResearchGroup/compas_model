@@ -1,12 +1,14 @@
-from importlib import import_module
+from typing import Self
 
 from compas.data import Data
 from compas.datastructures import Mesh
 from compas.geometry import Brep
 from compas.geometry import Frame
+from compas.geometry import PlanarRegion
 from compas.geometry import Point
 from compas.geometry import Polygon
-from compas_model.geometry import PlanarRegion
+from compas.plugins import PluginNotInstalledError
+from compas.tolerance import TOL
 
 
 class Contact(Data):
@@ -15,10 +17,12 @@ class Contact(Data):
     Parameters
     ----------
     region
-        The authoritative planar contact region. The region also provides the
-        oriented contact frame.
+        The computed contact region, including its exterior and holes.
     name
         A human-readable name.
+    frame
+        The oriented contact frame on the region plane. By default, derive
+        it from the Core plane.
 
     Warnings
     --------
@@ -31,15 +35,33 @@ class Contact(Data):
         return {
             "name": self.name,
             "region": self.region,
+            "frame": self.frame,
         }
 
-    def __init__(self, region: PlanarRegion, name: str | None = None) -> None:
+    def __init__(self, region: PlanarRegion, name: str | None = None, *, frame: Frame | None = None) -> None:
         if not isinstance(region, PlanarRegion):
             raise TypeError("Contact region should be a PlanarRegion.")
         super().__init__(name=name)
         self._region = region
+        if frame is None:
+            frame = getattr(region, "_legacy_contact_frame", None)
+        self._set_frame(Frame.from_plane(region.plane) if frame is None else frame)
         self._mesh = None
         self._brep = None
+
+    def _set_frame(self, frame: Frame) -> None:
+        """Store an oriented frame on the contact plane."""
+        plane = self.region.plane
+        if not TOL.is_zero(plane.distance_to_point(frame.point)) or not TOL.is_close(plane.normal.dot(frame.zaxis), 1.0):
+            raise ValueError("The contact frame must match the oriented plane of its region.")
+        self._frame = frame
+
+    @classmethod
+    def _from_computed_region(cls, region: PlanarRegion, frame: Frame) -> Self:
+        """Preserve the region-only constructor contract of custom contacts."""
+        contact = cls(region)
+        contact._set_frame(frame)
+        return contact
 
     @property
     def region(self) -> PlanarRegion:
@@ -49,7 +71,7 @@ class Contact(Data):
     @property
     def polygon(self) -> Polygon:
         """Polygon: The exterior boundary of the contact region."""
-        return self.region.exterior
+        return self.region.outer
 
     @property
     def geometry(self) -> PlanarRegion:
@@ -68,7 +90,7 @@ class Contact(Data):
     @property
     def frame(self) -> Frame:
         """Frame: The oriented frame of the contact region."""
-        return self.region.frame
+        return self._frame
 
     @property
     def mesh(self) -> Mesh:
@@ -83,15 +105,14 @@ class Contact(Data):
         Raises
         ------
         ImportError
-            If the optional COMPAS OCC backend is unavailable.
+            If the installed COMPAS geometry backend cannot construct the BRep.
 
         """
         if self._brep is None:
             try:
-                backend = import_module("compas_model.algorithms._occ")
-            except ImportError as error:
-                raise ImportError("Contact BRep conversion requires the optional COMPAS OCC backend.") from error
-            self._brep = backend.brep_from_planar_region_occ(self.polygon, self.holes)
+                self._brep = Brep.from_polygon(self.polygon, holes=self.holes)
+            except PluginNotInstalledError as error:
+                raise ImportError("Contact BRep conversion requires a COMPAS geometry backend that implements Brep.from_polygon.") from error
         return self._brep
 
     @property

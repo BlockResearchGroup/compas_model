@@ -1,6 +1,7 @@
 from collections.abc import Iterable
 from typing import cast
 
+from shapely import constrained_delaunay_triangles
 from shapely import line_merge
 from shapely import unary_union
 from shapely.geometry import LineString
@@ -10,14 +11,15 @@ from shapely.geometry import Polygon as ShapelyPolygon
 
 from compas.datastructures import Mesh
 from compas.geometry import Frame
+from compas.geometry import PlanarRegion
 from compas.geometry import Point
 from compas.geometry import Polygon
 from compas.geometry import Polyline
 from compas.geometry import Transformation
-from compas.geometry import transform_points
+from compas.linalg import transform_points
 from compas.tolerance import TOL
 
-from .planar_region import PlanarRegion
+from .planar_intersection import _oriented_region
 from .section import ClipElementResult
 from .section import SectionClassification
 from .section import SectionElementResult
@@ -117,7 +119,7 @@ def clip_mesh(
     elif section.classification == "intersecting" and has_behind:
         geometry = clip_mesh_halfspace(mesh, frame, side="behind", tolerance=tolerance)
         if cap and mesh.is_closed() and geometry is not None:
-            _add_caps(geometry, complete_section.regions, reverse=True)
+            _add_caps(geometry, complete_section.regions, frame)
     return ClipElementResult(section, geometry)
 
 
@@ -412,7 +414,7 @@ def _regions_from_shapely(
             continue
         exterior = _polygon_from_coordinates(polygon.exterior.coords, to_world)
         holes = [_polygon_from_coordinates(interior.coords, to_world) for interior in polygon.interiors]
-        regions.append(PlanarRegion(exterior, holes=holes, frame=frame))
+        regions.append(_oriented_region(exterior, holes, frame))
     return regions
 
 
@@ -447,9 +449,16 @@ def _clip_polygon(points: list[Point], frame: Frame, sign: float, tolerance: flo
     return output
 
 
-def _add_caps(mesh: Mesh, regions: list[PlanarRegion], reverse: bool) -> None:
+def _add_caps(mesh: Mesh, regions: list[PlanarRegion], frame: Frame) -> None:
+    """Triangulate caps while preserving the clipped faces' boundary vertices."""
+    to_local = Transformation.from_change_of_basis(Frame.worldXY(), frame)
+    to_world = to_local.inverted()
     for region in regions:
-        cap = region.to_mesh()
-        if reverse:
-            cap.flip_cycles()
-        mesh.join(cap, weld=True)
+        outer, *holes = [[(x, y) for x, y, _ in transform_points(boundary.points, to_local)] for boundary in region.boundaries]
+        triangles = cast(Iterable[ShapelyPolygon], constrained_delaunay_triangles(ShapelyPolygon(outer, holes)).geoms)
+        faces = []
+        for triangle in triangles:
+            ring = triangle.exterior
+            coordinates = ring.coords if ring.is_ccw else reversed(ring.coords)
+            faces.append(_polygon_from_coordinates(coordinates, to_world).points)
+        mesh.join(Mesh.from_polygons(faces), weld=True)

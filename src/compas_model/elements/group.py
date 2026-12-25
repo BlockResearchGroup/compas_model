@@ -4,9 +4,12 @@ from .element import Element
 class Group(Element):
     """Class representing a group of elements.
 
-    Note that this class does not implement any specific attributes or methods for grouping.
-    It only serves as a syntactically cleaner way to represent a collection of elements.
+    A group gives its children a common place in the model hierarchy and has
+    no geometry of its own.
 
     """
 
-    pass
+    @property
+    def is_empty(self) -> bool:
+        """bool: Groups are geometry-free containers."""
+        return True

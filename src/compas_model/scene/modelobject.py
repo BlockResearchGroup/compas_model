@@ -1,26 +1,64 @@
-from typing import Any
+from collections.abc import Iterator
 from typing import cast
 
+from compas.datastructures import TreeNode
+from compas.scene import Group
 from compas.scene import SceneObject
+from compas_model.elements import Group as ElementGroup
 from compas_model.models import Model
+from compas_model.models.elementtree import ElementNode
+
+from .contactobject import ContactObject
+from .elementobject import ElementGroupObject
+from .elementobject import ElementObject
 
 
 class ModelObject(SceneObject):
     """Represent a model as a stable container in a scene.
 
-    Construct the hierarchy explicitly by adding element objects to the scene
-    with this object as their parent.
+    Adding a model places its element hierarchy and computed contacts in
+    separate child groups.
 
     """
-
-    def __init__(self, **kwargs: Any) -> None:
-        # ViewerScene supplies primitive colors to registered data types. A
-        # model container has no primitives of its own.
-        for key in ("pointcolor", "linecolor", "surfacecolor"):
-            kwargs.pop(key, None)
-        super().__init__(**kwargs)
 
     @property
     def model(self) -> Model:
         """Model: The represented model."""
         return cast(Model, self.item)
+
+    def create_child_objects(self) -> Iterator[tuple[SceneObject, SceneObject]]:
+        """Yield element and contact occurrences in insertion order."""
+        model = self.model
+        root = model.tree.root
+        if root is None:
+            return
+        elements = Group("Elements")
+        yield elements, self
+        parents: dict[TreeNode, SceneObject] = {root: elements}
+        for node in root.traverse():
+            if isinstance(node, ElementNode):
+                if node.parent is None:
+                    raise ValueError("A model element is missing its parent.")
+                element = node.element
+                object_type = ElementGroupObject if isinstance(element, ElementGroup) else ElementObject
+                occurrence = object_type(item=model, element_guid=str(element.guid), name=element.name)
+                parent = parents[node.parent]
+                parents[node] = occurrence
+                yield occurrence, parent
+
+        records = [record for record in model.contact_records() if record.contacts]
+        if records:
+            contacts = Group("Contacts", show=False)
+            yield contacts, self
+            for record in records:
+                a = model.element_by_guid(record.element_a).name
+                b = model.element_by_guid(record.element_b).name
+                for index, contact in enumerate(record.contacts, start=1):
+                    contact_object = ContactObject(
+                        item=model,
+                        record_guid=str(record.guid),
+                        contact_guid=str(contact.guid),
+                        name=f"{a} / {b} ({index})",
+                        color="#D95144",
+                    )
+                    yield contact_object, contacts

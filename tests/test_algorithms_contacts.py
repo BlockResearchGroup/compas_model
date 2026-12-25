@@ -7,6 +7,8 @@ from compas.geometry import Box
 from compas.geometry import Brep
 from compas.geometry import Frame
 from compas.geometry import Polygon
+from compas.geometry import area_polygon
+from compas.plugins import PluginNotInstalledError
 from compas.tolerance import TOL
 
 from compas_model.algorithms import brep_brep_contacts
@@ -14,7 +16,7 @@ from compas_model.algorithms import mesh_mesh_contacts
 from compas_model.algorithms.contacts import is_opposite_normal_normal
 from compas_model.algorithms.contacts import is_opposite_vector_vector
 from compas_model.algorithms.contacts import polygon_polygon_overlap
-from compas_model.geometry import PlanarRegion
+from compas.geometry import PlanarRegion
 from compas_model.interactions import Contact
 
 
@@ -72,8 +74,7 @@ def test_mesh_mesh_contacts(vector, size):
 
 
 @pytest.mark.parametrize(("vector", "size"), CONTACT_CASES)
-def test_brep_brep_contacts(vector, size):
-    pytest.importorskip("compas_occ")
+def test_brep_brep_contacts(vector, size, require_brep):
     box1 = Box(1, 1, 1)
     box2 = Box(1, 1, 1)
     box2.translate(vector)
@@ -85,9 +86,9 @@ def test_brep_brep_contacts(vector, size):
 
 
 @pytest.mark.parametrize("representation", ["mesh", "brep"])
-def test_contacts_exclude_edge_only_contact(representation):
+def test_contacts_exclude_edge_only_contact(representation, request):
     if representation == "brep":
-        pytest.importorskip("compas_occ")
+        request.getfixturevalue("require_brep")
 
     box1 = Box(1, 1, 1)
     box2 = Box(1, 1, 1)
@@ -111,7 +112,7 @@ def test_mesh_contacts_return_disconnected_regions_separately():
     assert len(contacts) == 2
     assert all(TOL.is_close(contact.size, 0.5) for contact in contacts)
     assert [contact.frame.point for contact in contacts] == [contact.frame.point for contact in repeated]
-    assert {contact.frame.point.x for contact in contacts} == {0.5, 2.5}
+    assert sorted(contact.frame.point.x for contact in contacts) == pytest.approx([0.5, 2.5])
 
 
 def test_mesh_contacts_apply_coplanarity_tolerance():
@@ -133,16 +134,38 @@ def test_mesh_contacts_skip_nonplanar_polygon_faces():
 def test_contact_region_is_authoritative_and_serializable():
     exterior = Polygon([[0, 0, 0], [4, 0, 0], [4, 4, 0], [0, 4, 0]])
     hole = Polygon([[1, 1, 0], [1, 3, 0], [3, 3, 0], [3, 1, 0]])
-    contact = Contact(region=PlanarRegion(exterior, holes=[hole], frame=Frame.worldXY()))
+    region = PlanarRegion(exterior, holes=[hole])
+    contact = Contact(region=region, frame=Frame.worldXY())
     restored = json_loads(json_dumps(contact))
 
+    assert contact.region is region
     assert isinstance(restored, Contact)
     assert isinstance(restored.geometry, PlanarRegion)
-    assert restored.frame == restored.region.frame
+    assert restored.geometry is restored.region
     assert restored.frame == Frame.worldXY()
     assert len(restored.holes) == 1
     assert TOL.is_close(restored.size, 12.0)
-    assert TOL.is_close(restored.mesh.area(), 12.0)
+    mesh = restored.mesh
+    assert sum(area_polygon(mesh.face_coordinates(face)) for face in mesh.faces()) == pytest.approx(12.0)
+
+
+def test_contact_loads_legacy_region_with_its_frame():
+    exterior = Polygon([[0, 0, 0], [4, 0, 0], [4, 4, 0], [0, 4, 0]])
+    hole = Polygon([[1, 1, 0], [1, 3, 0], [3, 3, 0], [3, 1, 0]])
+    frame = Frame([1, 2, 0], [0, 1, 0], [-1, 0, 0])
+    legacy = {
+        "dtype": "compas_model.geometry/PlanarRegion",
+        "data": {"exterior": exterior, "holes": [hole], "frame": frame},
+    }
+    payload = Contact(PlanarRegion(exterior)).__jsondump__()
+    payload["data"] = {"name": "Legacy contact", "region": legacy}
+
+    restored = json_loads(json_dumps(payload))
+
+    assert isinstance(restored.region, PlanarRegion)
+    assert restored.frame == frame
+    assert restored.size == pytest.approx(12.0)
+    assert len(restored.holes) == 1
 
 
 def test_contact_requires_a_planar_region_and_does_not_serialize_derived_mesh():
@@ -155,41 +178,38 @@ def test_contact_requires_a_planar_region_and_does_not_serialize_derived_mesh():
     contact = Contact(region)
     contact.mesh
 
-    assert contact.frame is region.frame
-    assert contact.frame.zaxis.dot(polygon.normal()) > 0
-    assert contact.__data__ == {"name": contact.name, "region": contact.region}
+    assert contact.frame.zaxis.dot(polygon.plane.normal) > 0
+    assert contact.__data__ == {"name": contact.name, "region": contact.region, "frame": contact.frame}
 
 
-def test_contact_brep_preserves_holes_and_net_area():
-    pytest.importorskip("compas_occ")
+def test_contact_brep_preserves_holes_and_net_area(require_brep):
     exterior = Polygon([[0, 0, 0], [4, 0, 0], [4, 4, 0], [0, 4, 0]])
     hole = Polygon([[1, 1, 0], [1, 3, 0], [3, 3, 0], [3, 1, 0]])
-    contact = Contact(region=PlanarRegion(exterior, holes=[hole], frame=Frame.worldXY()))
+    contact = Contact(region=PlanarRegion(exterior, holes=[hole]))
 
     assert type(contact.brep) is Brep
     assert TOL.is_close(contact.brep.area, contact.size)
+    assert len(contact.brep.faces) == 1
+    assert len(contact.brep.loops) == 2
 
 
 def test_contact_brep_reports_missing_optional_backend(monkeypatch):
-    from compas_model.interactions import contact as contact_module
-
     region = PlanarRegion(Polygon([[0, 0, 0], [1, 0, 0], [1, 1, 0]]))
     contact = Contact(region)
 
-    def fail_import(name):
-        raise ImportError(name)
+    def unavailable(*args, **kwargs):
+        raise PluginNotInstalledError
 
-    monkeypatch.setattr(contact_module, "import_module", fail_import)
+    monkeypatch.setattr(Brep, "from_polygon", unavailable)
 
-    with pytest.raises(ImportError, match="optional COMPAS OCC backend"):
+    with pytest.raises(ImportError, match="COMPAS geometry backend"):
         contact.brep
 
 
-def test_brep_contacts_preserve_holes_and_net_area():
-    pytest.importorskip("compas_occ")
+def test_brep_contacts_preserve_holes_and_net_area(require_brep):
     exterior = Polygon([[0, 0, 0], [4, 0, 0], [4, 4, 0], [0, 4, 0]])
     hole = Polygon([[1, 1, 0], [1, 3, 0], [3, 3, 0], [3, 1, 0]])
-    source = Contact(region=PlanarRegion(exterior, holes=[hole], frame=Frame.worldXY())).brep
+    source = Contact(region=PlanarRegion(exterior, holes=[hole])).brep
     target = Polygon([[0, 4, 0], [4, 4, 0], [4, 0, 0], [0, 0, 0]]).to_brep()
 
     contacts = brep_brep_contacts(source, target, minimum_area=0.01)
@@ -197,7 +217,8 @@ def test_brep_contacts_preserve_holes_and_net_area():
     assert len(contacts) == 1
     assert len(contacts[0].holes) == 1
     assert TOL.is_close(contacts[0].size, 12.0)
-    assert TOL.is_close(contacts[0].mesh.area(), 12.0)
+    mesh = contacts[0].mesh
+    assert sum(area_polygon(mesh.face_coordinates(face)) for face in mesh.faces()) == pytest.approx(12.0)
 
 
 @pytest.mark.parametrize(

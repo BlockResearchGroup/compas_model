@@ -4,8 +4,7 @@
     "../tests/typing"
   ],
   "ignore": [
-    "../src/compas_model/algorithms/_occ.py",
-    "../src/compas_model/viewer"
+    "../src/compas_model/desktop"
   ],
   "extraPaths": ["../src"],
   "pythonVersion": "3.12",

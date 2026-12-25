@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 
-EXAMPLES = Path(__file__).parents[1] / "examples" / "contact_detection"
+EXAMPLES = Path(__file__).parents[1] / "scripts" / "contact_detection"
 
 
 @pytest.mark.parametrize(
@@ -13,13 +13,15 @@ EXAMPLES = Path(__file__).parents[1] / "examples" / "contact_detection"
     [
         ("model_boundary_cases.py", None),
         ("disconnected_regions.py", None),
-        ("brep_hole.py", "compas_occ"),
+        ("brep_hole.py", "brep"),
         ("cross_vault.py", None),
-        ("cross_vault_model_viewer.py", "compas_viewer"),
+        ("cross_vault_model_viewer.py", None),
     ],
 )
-def test_contact_example_runs_headless(script, backend):
-    if backend:
+def test_contact_example_runs_headless(script, backend, request):
+    if backend == "brep":
+        request.getfixturevalue("require_brep")
+    elif backend:
         pytest.importorskip(backend)
     result = subprocess.run(
         [sys.executable, str(EXAMPLES / script), "--no-viewer"],

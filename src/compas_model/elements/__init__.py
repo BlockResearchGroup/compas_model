@@ -9,3 +9,4 @@ from .generic import BrepElement
 from .generic import MeshElement
 from .generic import PrimitiveElement
 from .group import Group
+from .instance import ElementInstance

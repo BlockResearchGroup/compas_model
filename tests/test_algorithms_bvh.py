@@ -11,7 +11,7 @@ from compas_model.datastructures import BVH
 from compas_model.datastructures import BVHObject
 from compas_model.datastructures import OBBNode
 from compas_model.elements import Element
-from compas_model.geometry import intersection_ray_triangle
+from compas.geometry import intersection_ray_triangle
 from compas_model.models.bvh import ElementBVH
 
 

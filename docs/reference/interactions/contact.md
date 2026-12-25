@@ -1,9 +1,10 @@
 # Contacts
 
-`Contact` requires a `PlanarRegion`, which is the single authoritative contact
-geometry. The region contains the oriented contact frame; if callers do not
-provide one when constructing the region, `PlanarRegion` computes a best-fit
-frame from its exterior boundary. Mesh and BRep representations are derived
-and cached on demand.
+`Contact.region` is the computed Core `compas.geometry.PlanarRegion`, including
+the exterior and any holes. `Contact.frame` stores the oriented contact frame.
+Mesh and BRep representations are derived and cached on demand.
+
+Add a Contact to a scene to draw its region and boundaries in Desktop.
+Model-owned contacts appear under **Contacts** in the model's scene branch.
 
 ::: compas_model.interactions.contact

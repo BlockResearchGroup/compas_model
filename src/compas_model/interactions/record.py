@@ -1,6 +1,7 @@
 from collections.abc import Sequence
 
 from compas.data import Data
+from compas_model.geometry.element import CollisionGeometryStage
 from compas_model.modifiers import Modifier
 
 from .contact import Contact
@@ -31,7 +32,7 @@ class InteractionRecord(Data):
 
 
 class ContactRecord(InteractionRecord):
-    """Computed contact regions between two elements.
+    """Contact regions between two elements.
 
     Parameters
     ----------
@@ -43,6 +44,9 @@ class ContactRecord(InteractionRecord):
         Contact regions belonging to the element pair.
     name
         Optional record name.
+    geometry_stage
+        The evaluated stage for a computed record. `None` indicates supplied
+        contact data or a saved record without a stage.
 
     """
 
@@ -50,11 +54,29 @@ class ContactRecord(InteractionRecord):
     def __data__(self) -> dict:
         data = super().__data__
         data["contacts"] = self.contacts
+        if self.geometry_stage is not None:
+            data["geometry_stage"] = self.geometry_stage
         return data
 
-    def __init__(self, element_a: str, element_b: str, contacts: Sequence[Contact], name: str | None = None) -> None:
+    def __init__(
+        self,
+        element_a: str,
+        element_b: str,
+        contacts: Sequence[Contact],
+        name: str | None = None,
+        *,
+        geometry_stage: CollisionGeometryStage | None = None,
+    ) -> None:
+        if geometry_stage not in (None, "model", "final"):
+            raise ValueError(f"Unsupported contact geometry stage: {geometry_stage!r}.")
         super().__init__(element_a, element_b, name=name)
         self.contacts = list(contacts)
+        self._geometry_stage: CollisionGeometryStage | None = geometry_stage
+
+    @property
+    def geometry_stage(self) -> CollisionGeometryStage | None:
+        """The geometry stage the contacts were computed from, when known."""
+        return self._geometry_stage
 
 
 class ModifierRecord(InteractionRecord):

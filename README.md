@@ -18,6 +18,14 @@ cd compas_model
 uv sync --frozen --group dev --group docs
 ```
 
+## COMPAS Desktop
+
+Open a Model in the standard Desktop Viewer using
+`Viewer(model_document(model)).show()`, with `model_document` from
+`compas_model.desktop`. To place a Model JSON file in an open Desktop document,
+use **Data → Import**, select the Model, then use **Data → Add to Scene**.
+See the [masonry cross vault example](docs/examples/cross_vault.md).
+
 ## Documentation
 
 For further "getting started" instructions, a tutorial, examples, and an API reference,
@@ -29,4 +37,4 @@ If you find a bug or if you have a problem with running the code, please file an
 
 ## Development roadmap
 
-Planned follow-up work is tracked in [TODO.md](TODO.md).
+Development checks are in [scripts/](scripts/README.md). Planned follow-up work is tracked in [TODO.md](TODO.md).

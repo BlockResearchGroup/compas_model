@@ -85,8 +85,7 @@ def test_primitive_element_rejects_non_shape_geometry():
         PrimitiveElement(Box().to_polygonal_surface().to_mesh())  # type: ignore[arg-type]
 
 
-def test_brep_element_geometry_bounds_and_surface_mesh():
-    pytest.importorskip("compas_occ")
+def test_brep_element_geometry_bounds_and_surface_mesh(require_brep):
     element = BrepElement(Box(2, 4, 6).to_brep(), name="brep")
     model = Model()
     model.add_element(element)

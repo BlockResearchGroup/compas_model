@@ -149,10 +149,8 @@ nav:
       - License: license.md
   - Examples:
       - Overview: examples/index.md
-      - Collision Detection: examples/collision_detection.md
-      - Contact Detection: examples/contact_detection.md
-      - Sections and Clips: examples/sectioning.md
-      - Model Viewer: examples/model_viewer.md
+      - Masonry Cross Vault: examples/cross_vault.md
+      - Small Building: examples/small_building.md
   - Reference:
       - Algorithms:
           - Overview: reference/compas_model.algorithms.md
@@ -163,20 +161,18 @@ nav:
           - Overview: reference/compas_model.elements.md
           - Element and Feature: reference/elements/element.md
           - Generic Elements: reference/elements/generic.md
+          - Definitions and Instances: reference/elements/definitions.md
           - Groups: reference/elements/group.md
       - Geometry:
           - Overview: reference/compas_model.geometry.md
-          - Bounding Boxes: reference/geometry/bbox.md
-          - Distances: reference/geometry/distances.md
-          - Intersections: reference/geometry/intersections.md
           - GJK: reference/geometry/gjk2.md
           - Minkowski 2D: reference/geometry/minkowski2.md
           - Minkowski 3D: reference/geometry/minkowski3.md
-          - Planar Regions: reference/geometry/planar_region.md
-          - Triangulation: reference/geometry/triangulation.md
+          - Planar Overlap: reference/geometry/planar_region.md
           - Section Results: reference/geometry/section.md
           - Mesh Sections and Clips: reference/geometry/mesh_section.md
           - BRep Sections and Clips: reference/geometry/brep_section.md
+      - Grids and Placements: reference/compas_model.grids.md
       - Interactions:
           - Overview: reference/compas_model.interactions.md
           - Contacts: reference/interactions/contact.md
@@ -190,17 +186,7 @@ nav:
           - Element BVH: reference/models/bvh.md
       - Modifiers: reference/compas_model.modifiers.md
       - Scene: reference/compas_model.scene.md
-      - Viewer:
-          - Overview: reference/compas_model.viewer.md
-          - Controller: reference/viewer/controller.md
-          - Contact Layer: reference/viewer/contactlayer.md
-          - Scene Objects: reference/viewer/scene_objects.md
-          - Inspector: reference/viewer/inspector.md
-          - Interaction Form: reference/viewer/interactionform.md
-          - Navigation: reference/viewer/navigation.md
-          - Render Geometry: reference/viewer/rendergeometry.md
-          - Tree Form: reference/viewer/treeform.md
-          - View State: reference/viewer/viewstate.md
+      - Desktop: reference/compas_model.desktop.md
   - Background:
       - Collision Detection: background/collision_detection.md
       - Contact Detection: background/contact_detection.md

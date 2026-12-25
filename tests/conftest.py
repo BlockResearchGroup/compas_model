@@ -1,19 +1,35 @@
+from importlib.util import find_spec
+
 import pytest
 
+from compas.geometry import Box
+from compas.geometry import Brep
+from compas.plugins import PluginNotInstalledError
 
-@pytest.fixture
-def registered_viewer_scene_objects(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Register Viewer scene objects for one isolated test."""
-    pytest.importorskip("compas_viewer")
 
-    from compas.scene import context
-    from compas_model.plugins import ensure_scene_objects_registered
-    from compas_viewer.plugins import register_scene_operations
+@pytest.fixture(scope="session")
+def require_coal() -> None:
+    if find_spec("coal") is None:
+        pytest.skip("This test requires the optional Coal runtime.")
 
-    operations = {key: {cls: dict(ops) for cls, ops in types.items()} for key, types in context.SCENE_OPERATIONS.items()}
-    monkeypatch.setattr(context, "SCENEOBJECT_TYPES", dict(context.SCENEOBJECT_TYPES))
-    monkeypatch.setattr(context, "SCENE_OPERATIONS", operations)
-    monkeypatch.setattr(context, "_SCENEOBJECTS_DISCOVERED", context._SCENEOBJECTS_DISCOVERED)
-    monkeypatch.setattr(context, "_OPERATIONS_DISCOVERED", context._OPERATIONS_DISCOVERED)
-    ensure_scene_objects_registered()
-    register_scene_operations()
+
+@pytest.fixture(scope="session")
+def brep_available() -> bool:
+    """Probe BRep construction through COMPAS geometry."""
+    try:
+        Brep.from_box(Box(1))
+    except PluginNotInstalledError:
+        return False
+    return True
+
+
+@pytest.fixture(scope="session")
+def require_brep(brep_available: bool) -> None:
+    if not brep_available:
+        pytest.skip("This test requires a COMPAS BRep geometry backend.")
+
+
+@pytest.fixture(scope="session")
+def require_brep_distance(require_brep: None) -> None:
+    brep = Brep.from_box(Box(1))
+    assert brep.distance_to_brep(brep) == 0.0

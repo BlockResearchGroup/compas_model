@@ -1,8 +1,6 @@
 from math import pi
 import pytest
 
-pytest.importorskip("compas_occ")
-
 from compas.geometry import Box
 from compas.geometry import Brep
 from compas.geometry import Frame
@@ -14,12 +12,11 @@ from compas_model.geometry import intersection_brep_plane
 from compas_model.geometry import section_brep
 
 
-def brep_face(polygon):
-    from compas_occ.brep import OCCBrep
-    from compas_occ.brep import OCCBrepFace
+pytestmark = pytest.mark.usefixtures("require_brep")
 
-    face = OCCBrepFace.from_polygon(polygon)
-    return OCCBrep.from_native(face.occ_shape)
+
+def brep_face(polygon):
+    return Brep.from_polygons([polygon], solid=False)
 
 
 def test_section_and_clip_brep_have_distinct_outputs():
@@ -123,5 +120,7 @@ def test_section_brep_rejects_invalid_options():
         section_brep(brep, Frame.worldXY(), "box", tolerance=-1)
     with pytest.raises(ValueError, match="minimum area"):
         section_brep(brep, Frame.worldXY(), "box", minimum_area=-1)
+    with pytest.raises(ValueError, match="minimum area"):
+        clip_brep(brep, Frame.worldXY(), "box", minimum_area=-1)
     with pytest.raises(ValueError, match="curve samples"):
         section_brep(brep, Frame.worldXY(), "box", curve_samples=1)

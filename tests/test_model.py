@@ -4,6 +4,7 @@ from typing import cast
 
 from compas.data import json_dumps
 from compas.data import json_loads
+from compas.datastructures import Mesh
 from compas.geometry import Box
 from compas.geometry import Frame
 from compas.geometry import Point
@@ -18,7 +19,7 @@ from compas_model.interactions import Contact
 from compas_model.interactions import ContactRecord
 from compas_model.interactions import InteractionRecord
 from compas_model.interactions import ModifierRecord
-from compas_model.geometry import PlanarRegion
+from compas.geometry import PlanarRegion
 from compas_model.modifiers import Modifier
 from compas_model.models import Model
 from compas_model.models import Collection
@@ -203,10 +204,10 @@ def test_geometry_evaluation_stages_are_distinct_and_cached():
     )
     model.add_modifier(source, target, TranslationModifier([0, 0, 3]))
 
-    assert target.base_geometry.centroid() == pytest.approx([0, 0, 0])
-    assert target.local_geometry.centroid() == pytest.approx([1, 0, 0])
-    assert target.model_geometry.centroid() == pytest.approx([1, 2, 0])
-    assert target.final_geometry.centroid() == pytest.approx([1, 2, 3])
+    assert target.base_geometry.centroid == pytest.approx([0, 0, 0])
+    assert target.local_geometry.centroid == pytest.approx([1, 0, 0])
+    assert target.model_geometry.centroid == pytest.approx([1, 2, 0])
+    assert target.final_geometry.centroid == pytest.approx([1, 2, 3])
     assert len({id(target.base_geometry), id(target.local_geometry), id(target.model_geometry), id(target.final_geometry)}) == 4
 
 
@@ -447,8 +448,37 @@ def test_model_collections_are_overlapping_nonhierarchical_sets():
     assert b.parent is a
 
 
-# def test_model_deepcopy(mock_model: Model):
-#     c_model = mock_model.copy()
+@pytest.mark.parametrize("copy_guid", [False, True])
+def test_model_copy_rebinds_owned_data(copy_guid):
+    model = Model(name="Original", unit="MM")
+    parent = model.add_element(Group(name="parent"))
+    child = model.add_element(MeshElement(Box().to_polygonal_surface().to_mesh(), name="child"), parent=parent)
+    child.treenode.attributes["labels"] = ["original"]
+    collection = model.add_collection("Selection")
+    collection.add_element(child)
+    contact = Contact(PlanarRegion(Polygon([Point(0, 0, 0), Point(1, 0, 0), Point(1, 1, 0), Point(0, 1, 0)])))
+    model.set_contacts(parent, child, [contact])
+
+    copied = model.copy(copy_guid=copy_guid)
+
+    assert copied.name == model.name
+    assert copied.unit == model.unit
+    assert (copied.guid == model.guid) is copy_guid
+    copied_parent = copied.element_by_guid(str(parent.guid))
+    copied_child = copied.element_by_guid(str(child.guid))
+    assert copied_parent is not parent
+    assert copied_child is not child and copied_child.model is copied and child.model is model
+    assert copied_child.parent is copied_parent
+    assert child.parent is parent
+    copied_child.treenode.attributes["labels"].append("edited")
+    assert child.treenode.attributes["labels"] == ["original"]
+
+    copied_collection = next(copied.collections())
+    assert copied_collection.guid == collection.guid
+    assert list(copied_collection) == [copied_child]
+    assert list(collection) == [child]
+    copied_contact = next(copied.contact_records()).contacts[0]
+    assert copied_contact is not contact and copied_contact.guid == contact.guid
 
 
 def test_add_element_rejects_foreign_ownership_and_parent_without_partial_mutation():
@@ -682,6 +712,44 @@ def test_collision_geometry_stage_is_validated():
         list(model.collision_candidates(geometry_stage="local"))  # type: ignore[arg-type]
 
 
+@pytest.mark.parametrize("element_type", [MeshElement, BrepElement])
+def test_contact_queries_use_the_selected_stage_and_return_independent_results(element_type, request):
+    if element_type is BrepElement:
+        request.getfixturevalue("require_brep")
+
+    model = Model()
+    assembly = model.add_element(Group(transformation=Translation.from_vector([10, 0, 0])))
+    box = Box(1, 1, 1)
+    geometry = box.to_brep() if element_type is BrepElement else box.to_polygonal_surface().to_mesh()
+    a = model.add_element(element_type(geometry.copy()), parent=assembly)
+    b = model.add_element(element_type(geometry.copy(), transformation=Translation.from_vector([1, 0, 0])), parent=assembly)
+    relationship = model.add_interaction(a, b)
+    modifier = model.add_modifier(b, a, TranslationModifier([6, 0, 0]))
+
+    assert a.is_collision(b, geometry_stage="model")
+    assert not a.is_collision(b)
+    assert a.compute_contacts(b, geometry_stage="model")
+    assert not a.compute_contacts(b)
+    (before,) = model.find_contacts(geometry_stage="model")
+    assert before.geometry_stage == "model"
+    assert (before.element_a, before.element_b) == (str(a.guid), str(b.guid))
+    (contact,) = before.contacts
+    assert contact.region.area == pytest.approx(1)
+    assert contact.region.centroid.x == pytest.approx(10.5)
+    assert model.find_contacts() == []
+    assert list(model.interaction_records()) == [relationship, modifier]
+
+    model.compute_contacts(geometry_stage="model")
+    (stored,) = model.contact_records()
+    assert stored.geometry_stage == "model"
+    assert stored.contacts[0].region.area == pytest.approx(1)
+    assert model.find_contacts() == []
+    assert list(model.contact_records()) == [stored]
+    model.compute_contacts()
+    assert list(model.interaction_records()) == [relationship, modifier]
+    assert contact.region.centroid.x == pytest.approx(10.5)
+
+
 def test_model_compute_contacts_uses_absolute_tolerance_for_small_elements():
     model = Model()
     elements = [MeshElement(Box(0.001, 0.001, 0.001, frame=Frame([offset, 0, 0])).to_polygonal_surface().to_mesh()) for offset in [0, 0.0015]]
@@ -697,19 +765,75 @@ def test_model_compute_contacts_uses_absolute_tolerance_for_small_elements():
     assert model.graph.edge_attribute(edge, name="record_ids") == [str(record.guid)]
 
 
-def test_model_compute_contacts_removes_stale_generated_edge():
+@pytest.mark.parametrize("stage", ["model", "final"])
+def test_placement_change_removes_stale_computed_contact_and_its_edge(stage):
     model = Model()
     a = model.add_element(MeshElement(Box(1, 1, 1).to_polygonal_surface().to_mesh()))
     b = model.add_element(MeshElement(Box(1, 1, 1, frame=Frame([1, 0, 0])).to_polygonal_surface().to_mesh()))
 
-    model.compute_contacts()
+    model.compute_contacts(geometry_stage=stage)
     assert model.has_interaction(a, b)
 
-    b.geometry = Box(1, 1, 1, frame=Frame([3, 0, 0])).to_polygonal_surface().to_mesh()
-    model.compute_contacts()
+    b.transform(Translation.from_vector([2, 0, 0]))
 
     assert not model.has_interaction(a, b)
     assert list(model.contact_records()) == []
+
+
+@pytest.mark.parametrize("stage", ["model", "final"])
+def test_placement_invalidation_after_roundtrip_preserves_supplied_contacts(stage):
+    model = Model()
+    a = model.add_element(MeshElement(Box(1, 1, 1).to_polygonal_surface().to_mesh()))
+    b = model.add_element(MeshElement(Box(1, 1, 1, frame=Frame([1, 0, 0])).to_polygonal_surface().to_mesh()))
+    (candidate,) = model.find_contacts()
+    supplied = model.set_contacts(a, b, candidate.contacts)
+    assert supplied is not None
+    assert "geometry_stage" not in supplied.__data__
+    model.compute_contacts(geometry_stage=stage)
+
+    restored = cast(Model, json_loads(json_dumps(model)))
+    restored_a = restored.element_by_guid(str(a.guid))
+    restored_b = restored.element_by_guid(str(b.guid))
+    supplied_record, computed_record = restored.contact_records_between(restored_a, restored_b)
+    assert supplied_record.geometry_stage is None
+    assert computed_record.geometry_stage == stage
+
+    restored_b.transform(Translation.from_vector([2, 0, 0]))
+    assert restored.contact_records_between(restored_a, restored_b) == [supplied_record]
+    assert restored.has_interaction(restored_a, restored_b)
+
+
+@pytest.mark.parametrize("stage", ["model", "final"])
+def test_modifier_change_invalidates_only_affected_final_contacts(stage):
+    model = Model()
+    mesh = Box(1, 1, 1).to_polygonal_surface().to_mesh()
+    a, b, c, d = model.add_elements([MeshElement(mesh.copy(), transformation=Translation.from_vector([x, 0, 0])) for x in (0, 1, 4, 5)])
+    relationship = model.add_interaction(a, b)
+    model.compute_contacts(geometry_stage=stage)
+    (affected,) = model.contact_records_between(a, b)
+    (unaffected,) = model.contact_records_between(c, d)
+
+    modifier = model.add_modifier(b, a, TranslationModifier([0, 2, 0]))
+
+    assert model.contact_records_between(a, b) == ([affected] if stage == "model" else [])
+    assert model.contact_records_between(c, d) == [unaffected]
+    assert relationship in model.interaction_records_between(a, b)
+    assert modifier in model.interaction_records_between(a, b)
+
+
+def test_removing_modifier_source_can_invalidate_contacts_before_unlinking_the_element():
+    model = Model()
+    a = model.add_element(MeshElement(Box(1, 1, 1).to_polygonal_surface().to_mesh()))
+    b = model.add_element(MeshElement(Box(1, 1, 1, frame=Frame([1, 0, 0])).to_polygonal_surface().to_mesh()))
+    model.add_modifier(b, a, TestModifier())
+    model.compute_contacts()
+    assert model.contact_records_between(a, b)
+
+    model.remove_element(b)
+
+    assert list(model.elements()) == [a]
+    assert list(model.interaction_records()) == []
+    assert not list(model.graph.edges())
 
 
 def test_model_compute_contacts_preserves_explicit_edge_when_contact_disappears():
@@ -722,7 +846,6 @@ def test_model_compute_contacts_preserves_explicit_edge_when_contact_disappears(
     assert model.contact_records_between(a, b)
 
     b.geometry = Box(1, 1, 1, frame=Frame([3, 0, 0])).to_polygonal_surface().to_mesh()
-    model.compute_contacts()
 
     assert model.has_interaction(a, b)
     assert model.contact_records_between(a, b) == []
@@ -774,6 +897,8 @@ def test_model_compute_contacts_validates_options_when_empty():
         model.compute_contacts(tolerance=-1)
     with pytest.raises(ValueError, match="minimum area"):
         model.compute_contacts(minimum_area=-1)
+    with pytest.raises(ValueError, match="geometry stage"):
+        model.find_contacts(geometry_stage="local")  # type: ignore[arg-type]
 
 
 def test_model_fast_collisions_honor_positive_tolerance_outside_bvh_candidates():
@@ -783,6 +908,34 @@ def test_model_fast_collisions_honor_positive_tolerance_outside_bvh_candidates()
 
     assert list(model.collision_candidates()) == []
     assert list(model.collisions(tolerance=0.02)) == [(elements[0], elements[1])]
+
+
+def test_grouped_model_supports_spatial_queries_at_both_geometry_stages():
+    model = Model()
+    group = model.add_element(Group())
+    a = model.add_element(MeshElement(Box(1).to_polygonal_surface().to_mesh()), parent=group)
+    b = model.add_element(MeshElement(Box(1, frame=Frame([1, 0, 0])).to_polygonal_surface().to_mesh()), parent=group)
+
+    for stage in ("model", "final"):
+        assert list(model.collisions(geometry_stage=stage)) == [(a, b)]
+        assert list(model.collisions(geometry_stage=stage, tolerance=0.01)) == [(a, b)]
+    model.compute_contacts()
+    assert len(list(model.contact_records())) == 1
+
+
+def test_model_stage_bvh_keeps_elements_erased_by_final_modifiers():
+    class EraseMesh(Modifier):
+        def apply(self, source, target_geometry):
+            return Mesh()
+
+    model = Model()
+    group = model.add_element(Group())
+    a = model.add_element(MeshElement(Box(1).to_polygonal_surface().to_mesh()), parent=group)
+    b = model.add_element(MeshElement(Box(1, frame=Frame([0.25, 0, 0])).to_polygonal_surface().to_mesh()), parent=group)
+    model.add_modifier(a, b, EraseMesh())
+
+    assert list(model.collision_candidates(geometry_stage="model")) == [(a, b)]
+    assert list(model.collision_candidates(geometry_stage="final")) == []
 
 
 def test_element_collision_rejects_unknown_precision():
@@ -804,9 +957,7 @@ def test_model_collision_rejects_invalid_options_when_empty():
         list(model.collisions(tolerance=-1))
 
 
-def test_element_collision_rejects_mixed_representations():
-    pytest.importorskip("compas_occ")
-
+def test_element_collision_rejects_mixed_representations(require_brep):
     mesh_element = MeshElement(Box(1, 1, 1).to_polygonal_surface().to_mesh())
     brep_element = BrepElement(Box(1, 1, 1).to_brep())
     model = Model()
@@ -816,8 +967,7 @@ def test_element_collision_rejects_mixed_representations():
         mesh_element.is_collision(brep_element)
 
 
-def test_model_precise_mesh_collisions():
-    pytest.importorskip("coal")
+def test_model_precise_mesh_collisions(require_coal):
     model = Model()
     elements = [MeshElement(Box(1, 1, 1, frame=Frame([offset, 0, 0])).to_polygonal_surface().to_mesh()) for offset in [0, 0.25, 3]]
     model.add_elements(elements)
@@ -825,8 +975,7 @@ def test_model_precise_mesh_collisions():
     assert set(model.collisions(precision="precise")) == {(elements[0], elements[1])}
 
 
-def test_model_precise_brep_collisions():
-    pytest.importorskip("compas_occ")
+def test_model_precise_brep_collisions(require_brep_distance):
     model = Model()
     elements = [BrepElement(Box(1, 1, 1, frame=Frame([offset, 0, 0])).to_brep()) for offset in [0, 0.25, 3]]
     model.add_elements(elements)
@@ -834,8 +983,7 @@ def test_model_precise_brep_collisions():
     assert set(model.collisions(precision="precise")) == {(elements[0], elements[1])}
 
 
-def test_precise_collision_prepares_each_element_once(monkeypatch):
-    pytest.importorskip("coal")
+def test_precise_collision_prepares_each_element_once(monkeypatch, require_coal):
     import compas_model.elements.element as element_module
 
     prepare = element_module.prepare_mesh_collision
@@ -858,8 +1006,7 @@ def test_precise_collision_prepares_each_element_once(monkeypatch):
     assert len(calls) == 3
 
 
-def test_precise_collision_cache_is_invalidated_by_geometry_changes(monkeypatch):
-    pytest.importorskip("coal")
+def test_precise_collision_cache_is_invalidated_by_geometry_changes(monkeypatch, require_coal):
     import compas_model.elements.element as element_module
 
     prepare = element_module.prepare_mesh_collision

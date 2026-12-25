@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from importlib import import_module
 from math import isfinite
+from types import ModuleType
 from typing import Any
 
 from numpy import asarray
@@ -15,13 +16,14 @@ class PreparedMeshCollision:
     model: Any
 
 
-def _backend() -> Any:
+def _load_coal() -> ModuleType:
+    """Load Coal's native bindings when precise mesh collision is requested."""
     try:
         return import_module("coal")
-    except ImportError as error:
-        raise ImportError(
-            "Precise mesh collision detection requires the optional 'coal' backend. Install compas_model with the 'collision' extra or install Coal from conda-forge."
-        ) from error
+    except ModuleNotFoundError as error:
+        if error.name != "coal":
+            raise
+        raise ImportError("Precise mesh collision requires Coal. Install compas_model[collision] or install Coal from conda-forge.") from error
 
 
 def prepare_mesh_collision(mesh: Mesh) -> PreparedMeshCollision:
@@ -44,7 +46,7 @@ def prepare_mesh_collision(mesh: Mesh) -> PreparedMeshCollision:
         degenerate triangle after triangulation.
 
     """
-    coal = _backend()
+    coal = _load_coal()
     triangle_mesh = mesh.triangulated()
     vertices, triangles = triangle_mesh.to_vertices_and_faces()
     if not vertices or not triangles:
@@ -90,7 +92,7 @@ def is_prepared_mesh_mesh_collision(
     tolerance: float = 0.0,
 ) -> bool:
     """Test two prepared mesh surfaces for collision with Coal."""
-    coal = _backend()
+    coal = _load_coal()
     request = coal.CollisionRequest()
     request.security_margin = tolerance
     result = coal.CollisionResult()

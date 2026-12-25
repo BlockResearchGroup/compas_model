@@ -5,7 +5,7 @@ from compas.geometry import Point
 from compas_model.algorithms.contacts import is_opposite_normal_normal
 from compas_model.algorithms.contacts import is_opposite_vector_vector
 from compas_model.algorithms.contacts import polygon_polygon_overlap
-from compas_model.geometry import PlanarRegion
+from compas.geometry import PlanarRegion
 from compas_model.geometry import SectionResult
 
 

@@ -1,15 +1,17 @@
 from math import degrees
 from typing import Optional
-from typing import cast
 
 from compas.datastructures import Mesh
 from compas.geometry import Box
 from compas.geometry import Brep
+from compas.geometry import Line
 from compas.geometry import Point
+from compas.geometry import Polygon
 from compas.geometry import Shape
 from compas.geometry import Transformation
 from compas.tolerance import TOL
 from compas_model.geometry import is_geometry_empty
+from compas_model.geometry.element import element_geometry_bounds
 from compas_model.materials import Material
 
 from .element import Element
@@ -26,7 +28,62 @@ def _inflated(box: Box, factor: float) -> Box:
     return box
 
 
-class MeshElement(Element):
+class _GeometryElement(Element):
+    """Provide spatial queries for elements with evaluated geometry."""
+
+    @property
+    def is_empty(self) -> bool:
+        """Whether the evaluated geometry has no vertices or topology."""
+        return is_geometry_empty(self.final_geometry)
+
+    def compute_aabb(self, inflate: float = 1.0) -> Box:
+        geometry = self.final_geometry
+        if self.is_empty:
+            kind = "mesh" if isinstance(geometry, Mesh) else "polygon" if isinstance(geometry, Polygon) else "BRep"
+            raise ValueError(f"An empty {kind} element has no axis-aligned bounding box.")
+        return _inflated(element_geometry_bounds(geometry), inflate)
+
+    def compute_obb(self, inflate: float = 1.0) -> Box:
+        geometry = self.final_geometry
+        if self.is_empty:
+            kind = "mesh" if isinstance(geometry, Mesh) else "polygon" if isinstance(geometry, Polygon) else "BRep"
+            raise ValueError(f"An empty {kind} element has no oriented bounding box.")
+        return _inflated(element_geometry_bounds(geometry, oriented=True), inflate)
+
+    def compute_collision_mesh(self, inflate: float = 1.0) -> Mesh:
+        if inflate != 1.0:
+            raise NotImplementedError("Inflated collision meshes are not supported; inflate the broad-phase bounds instead.")
+        geometry = self.final_geometry
+        return geometry.copy() if isinstance(geometry, Mesh) else self.compute_surface_mesh()
+
+    def compute_point(self) -> Point:
+        geometry = self.final_geometry
+        if isinstance(geometry, Mesh):
+            x, y, z = geometry.centroid
+            return Point(x, y, z)
+        if isinstance(geometry, Shape):
+            return geometry.frame.point.copy()
+        if isinstance(geometry, Line):
+            return geometry.midpoint
+        return geometry.centroid.copy()
+
+    def compute_surface_mesh(self, meshsize_min: Optional[float] = None, meshsize_max: Optional[float] = None) -> Mesh:
+        geometry = self.final_geometry
+        if isinstance(geometry, Mesh):
+            return geometry.copy()
+        if isinstance(geometry, Shape):
+            return geometry.to_polygonal_surface().to_mesh()
+        if isinstance(geometry, Polygon):
+            return geometry.compute_mesh()
+        if isinstance(geometry, Line):
+            raise TypeError("A line has no surface mesh.")
+        return geometry.to_tessellation(
+            linear_deflection=TOL.lineardeflection,
+            angular_deflection=degrees(TOL.angulardeflection),
+        ).to_mesh()
+
+
+class MeshElement(_GeometryElement):
     """A context-free element represented by a COMPAS mesh.
 
     Parameters
@@ -62,41 +119,14 @@ class MeshElement(Element):
             raise TypeError("MeshElement geometry should be a Mesh.")
         super().__init__(geometry=geometry, transformation=transformation, features=features, material=material, name=name)
 
-    @property
-    def is_empty(self) -> bool:
-        """bool: Whether the evaluated mesh has no vertices."""
-        return is_geometry_empty(self.final_geometry)
-
     def compute_base_geometry(self) -> Mesh:
         geometry = self.geometry
         if not isinstance(geometry, Mesh):
             raise TypeError("MeshElement geometry should be a Mesh.")
         return geometry.copy()
 
-    def compute_aabb(self, inflate: float = 1.0) -> Box:
-        if self.is_empty:
-            raise ValueError("An empty element has no axis-aligned bounding box.")
-        return _inflated(self.final_geometry.aabb, inflate)
 
-    def compute_obb(self, inflate: float = 1.0) -> Box:
-        if self.is_empty:
-            raise ValueError("An empty element has no oriented bounding box.")
-        return _inflated(self.final_geometry.obb, inflate)
-
-    def compute_collision_mesh(self, inflate: float = 1.0) -> Mesh:
-        if inflate != 1.0:
-            raise NotImplementedError("Inflated collision meshes are not supported; inflate the broad-phase bounds instead.")
-        return cast(Mesh, self.final_geometry).copy()
-
-    def compute_point(self) -> Point:
-        x, y, z = cast(Mesh, self.final_geometry).centroid()
-        return Point(x, y, z)
-
-    def compute_surface_mesh(self, meshsize_min: Optional[float] = None, meshsize_max: Optional[float] = None) -> Mesh:
-        return cast(Mesh, self.final_geometry).copy()
-
-
-class BrepElement(Element):
+class BrepElement(_GeometryElement):
     """A context-free element represented by a native COMPAS BRep.
 
     The class keeps the BRep representation intact. Surface meshes are created
@@ -135,44 +165,11 @@ class BrepElement(Element):
             raise TypeError("BrepElement geometry should be a Brep.")
         super().__init__(geometry=geometry, transformation=transformation, features=features, material=material, name=name)
 
-    @property
-    def is_empty(self) -> bool:
-        """bool: Whether the evaluated BRep has no topology."""
-        return is_geometry_empty(self.final_geometry)
-
     def compute_base_geometry(self) -> Brep:
         geometry = self.geometry
         if not isinstance(geometry, Brep):
             raise TypeError("BrepElement geometry should be a Brep.")
         return geometry.copy()
-
-    def compute_aabb(self, inflate: float = 1.0) -> Box:
-        if self.is_empty:
-            raise ValueError("An empty element has no axis-aligned bounding box.")
-        geometry = cast(Brep, self.final_geometry)
-        return _inflated(geometry.aabb.copy(), inflate)
-
-    def compute_obb(self, inflate: float = 1.0) -> Box:
-        if self.is_empty:
-            raise ValueError("An empty element has no oriented bounding box.")
-        geometry = cast(Brep, self.final_geometry)
-        return _inflated(geometry.obb.copy(), inflate)
-
-    def compute_collision_mesh(self, inflate: float = 1.0) -> Mesh:
-        if inflate != 1.0:
-            raise NotImplementedError("Inflated collision meshes are not supported; inflate the broad-phase bounds instead.")
-        return self.compute_surface_mesh()
-
-    def compute_point(self) -> Point:
-        geometry = cast(Brep, self.final_geometry)
-        return geometry.centroid.copy()
-
-    def compute_surface_mesh(self, meshsize_min: Optional[float] = None, meshsize_max: Optional[float] = None) -> Mesh:
-        geometry = cast(Brep, self.final_geometry)
-        return geometry.to_tessellation(
-            linear_deflection=TOL.lineardeflection,
-            angular_deflection=degrees(TOL.angulardeflection),
-        ).to_mesh()
 
 
 class PrimitiveElement(MeshElement):

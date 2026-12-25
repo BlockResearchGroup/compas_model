@@ -1,5 +1,8 @@
+from contextlib import nullcontext
+
 import pytest
 
+from compas import geometry
 from compas.data import json_dumps
 from compas.data import json_loads
 from compas.geometry import Box
@@ -28,8 +31,7 @@ def test_brep_difference_modifier_rejects_mesh_target_before_evaluating_source()
         modifier.apply(source, target.final_geometry)
 
 
-def test_brep_difference_modifier_rejects_mesh_source():
-    pytest.importorskip("compas_occ")
+def test_brep_difference_modifier_rejects_mesh_source(require_brep):
     model = Model()
     source = model.add_element(MeshElement(Box().to_polygonal_surface().to_mesh()))
     target = model.add_element(BrepElement(Box().to_brep()))
@@ -48,8 +50,7 @@ def test_brep_difference_modifier_rejects_mesh_source():
     ],
     ids=["overlap", "separate", "identical", "touching"],
 )
-def test_brep_difference_modifier_boundary_cases(tool, expected_volume):
-    pytest.importorskip("compas_occ")
+def test_brep_difference_modifier_boundary_cases(tool, expected_volume, require_brep):
     model = Model()
     source = model.add_element(BrepElement(tool.to_brep()))
     target = model.add_element(BrepElement(Box(2, 2, 2).to_brep()))
@@ -58,9 +59,7 @@ def test_brep_difference_modifier_boundary_cases(tool, expected_volume):
     assert target.final_geometry.volume == pytest.approx(expected_volume, abs=1e-6)
 
 
-def test_empty_brep_difference_result_is_a_valid_terminal_geometry():
-    pytest.importorskip("compas_occ")
-
+def test_empty_brep_difference_result_is_a_valid_terminal_geometry(require_brep):
     class UnexpectedModifier(Modifier):
         def apply(self, source, target_geometry):
             raise AssertionError("Modifiers after an empty result should not run.")
@@ -79,8 +78,7 @@ def test_empty_brep_difference_result_is_a_valid_terminal_geometry():
     assert target.compute_contacts(cutter) == []
 
 
-def test_empty_brep_difference_source_is_a_noop():
-    pytest.importorskip("compas_occ")
+def test_empty_brep_difference_source_is_a_noop(require_brep):
     empty = Brep.from_boolean_difference(Box(1).to_brep(), Box(2).to_brep())
     model = Model()
     source = model.add_element(BrepElement(empty))
@@ -91,14 +89,15 @@ def test_empty_brep_difference_source_is_a_noop():
     assert result.volume == pytest.approx(target.final_geometry.volume)
 
 
-def test_brep_difference_modifier_roundtrips_with_model():
-    pytest.importorskip("compas_occ")
-    model = Model()
+def test_brep_difference_modifier_roundtrips_with_model(require_brep):
+    model = Model(unit="MM")
     source = model.add_element(BrepElement(Box(1, 1, 1, frame=Frame([0.75, 0, 0])).to_brep()))
     target = model.add_element(BrepElement(Box(2, 2, 2).to_brep()))
     record = model.add_modifier(source, target, BrepDifferenceModifier())
 
-    restored = json_loads(json_dumps(model))
+    json_context = getattr(geometry, "brep_json_context", None)
+    with nullcontext() if json_context is None else json_context(units="mm", backend="occ"):
+        restored = json_loads(json_dumps(model))
     restored_target = restored.element_by_guid(str(target.guid))
     restored_record = next(restored.modifier_records())
 
@@ -107,8 +106,7 @@ def test_brep_difference_modifier_roundtrips_with_model():
     assert restored_target.final_geometry.volume == pytest.approx(7.25, abs=1e-6)
 
 
-def test_brep_difference_modifier_propagates_backend_failure(monkeypatch):
-    pytest.importorskip("compas_occ")
+def test_brep_difference_modifier_propagates_backend_failure(monkeypatch, require_brep):
     model = Model()
     source = model.add_element(BrepElement(Box().to_brep()))
     target = model.add_element(BrepElement(Box().to_brep()))

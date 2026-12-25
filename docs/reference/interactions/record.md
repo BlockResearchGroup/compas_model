@@ -1,7 +1,7 @@
 # Interaction Records
 
 Interaction records are deliberately small. `InteractionRecord` represents an
-explicit relationship, `ContactRecord` groups computed contact regions for one
+explicit relationship, `ContactRecord` groups contact regions for one
 element pair, and `ModifierRecord` stores one explicitly directed modifier.
 
 The model owns records and runtime graph edges store only their GUID
@@ -9,6 +9,10 @@ references. Graph nodes use element GUIDs as stable keys. The graph is derived
 from the records during model loading rather than serialized independently.
 Use model methods to create, query, replace, or remove records so connectivity
 and cache invalidation remain synchronized.
+
+Computed contact records store their `geometry_stage`. Geometry changes remove
+affected records at that stage. Contacts supplied through `set_contacts()` and
+older records without a stage have `geometry_stage=None`.
 
 Record queries are the single model-level access path. Use
 `contact_records`, `contact_records_between`, `modifier_records`,

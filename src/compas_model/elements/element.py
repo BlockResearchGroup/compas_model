@@ -17,7 +17,9 @@ from compas.geometry import Box
 from compas.geometry import Brep
 from compas.geometry import Frame
 from compas.geometry import Point
+from compas.geometry import Shape
 from compas.geometry import Transformation
+from compas.geometry import is_intersection_aabb_aabb
 from compas_model.algorithms import brep_brep_contacts
 from compas_model.algorithms import is_brep_brep_collision
 from compas_model.algorithms import is_brep_brep_collision_fast
@@ -27,6 +29,9 @@ from compas_model.algorithms._coal import PreparedMeshCollision
 from compas_model.algorithms._coal import is_prepared_mesh_mesh_collision
 from compas_model.algorithms._coal import prepare_mesh_collision
 from compas_model.geometry import is_geometry_empty
+from compas_model.geometry.element import CollisionGeometryStage
+from compas_model.geometry.element import ElementGeometry
+from compas_model.geometry.element import element_geometry_bounds
 from compas_model.interactions import Contact
 from compas_model.materials import Material
 
@@ -37,7 +42,6 @@ if TYPE_CHECKING:
 
 ElementMethod = TypeVar("ElementMethod", bound=Callable[..., Any])
 GeometryStage = Literal["base", "local", "model", "final"]
-CollisionGeometryStage = Literal["model", "final"]
 
 
 def reset_computed(f: ElementMethod) -> ElementMethod:
@@ -86,6 +90,7 @@ class Element(Data):
     transformation
         The transformation of the element defining its location in the model.
         This transformation is relative to the combined transformation of the ancestors of the element up to the model root.
+        For an element with a grid placement, this transformation is applied in the resolved placement frame.
         If no transformation is provided (default), the geometry of the element is taken as-is.
     features
         A list of features that define the detailed geometry of the element.
@@ -112,7 +117,7 @@ class Element(Data):
 
     def __init__(
         self,
-        geometry: Optional[Union[Brep, Mesh]] = None,
+        geometry: ElementGeometry | None = None,
         transformation: Optional[Transformation] = None,
         features: Optional[Sequence[Union[Feature, FeatureType]]] = None,
         material: Optional[Material] = None,
@@ -219,11 +224,11 @@ class Element(Data):
         return f"<Element {self.name}>"
 
     @property
-    def geometry(self) -> Optional[Union[Mesh, Brep]]:
+    def geometry(self) -> ElementGeometry | None:
         return self._geometry
 
     @geometry.setter
-    def geometry(self, geometry: Union[Mesh, Brep]) -> None:
+    def geometry(self, geometry: ElementGeometry) -> None:
         self._geometry = geometry
         self.invalidate_geometry()
 
@@ -297,15 +302,15 @@ class Element(Data):
     # ==========================================================================
 
     @property
-    def base_geometry(self) -> Union[Brep, Mesh]:
-        """Mesh or Brep: Geometry generated from the element definition."""
+    def base_geometry(self) -> ElementGeometry:
+        """Geometry generated from the element definition."""
         if self._base_geometry is None:
             self._base_geometry = self.compute_base_geometry()
         return self._base_geometry
 
     @property
-    def local_geometry(self) -> Union[Brep, Mesh]:
-        """Mesh or Brep: Feature-evaluated geometry in element coordinates."""
+    def local_geometry(self) -> ElementGeometry:
+        """Feature-evaluated geometry in element coordinates."""
         if self._local_geometry is None:
             self._local_geometry = self.compute_local_geometry()
         return self._local_geometry
@@ -317,20 +322,20 @@ class Element(Data):
         return self._modeltransformation
 
     @property
-    def model_geometry(self) -> Union[Brep, Mesh]:
-        """Mesh or Brep: Local geometry transformed into model coordinates."""
+    def model_geometry(self) -> ElementGeometry:
+        """Local geometry transformed into model coordinates."""
         if self._model_geometry is None:
             self._model_geometry = self.compute_model_geometry()
         return self._model_geometry
 
     @property
-    def final_geometry(self) -> Union[Brep, Mesh]:
-        """Mesh or Brep: Model geometry after applying ordered modifiers."""
+    def final_geometry(self) -> ElementGeometry:
+        """Model geometry after applying ordered modifiers."""
         if self._final_geometry is None:
             self._final_geometry = self.compute_final_geometry()
         return self._final_geometry
 
-    def geometry_at(self, stage: GeometryStage) -> Union[Brep, Mesh]:
+    def geometry_at(self, stage: GeometryStage) -> ElementGeometry:
         """Return a cached geometry evaluation stage.
 
         Parameters
@@ -340,7 +345,7 @@ class Element(Data):
 
         Returns
         -------
-        Mesh or Brep
+        ElementGeometry
             Geometry at the requested evaluation stage.
 
         """
@@ -408,33 +413,36 @@ class Element(Data):
     # Abstract methods
     # ==========================================================================
 
-    def compute_base_geometry(self) -> Union[Brep, Mesh]:
+    def compute_base_geometry(self) -> ElementGeometry:
         """Compute geometry directly from the element definition.
 
         Returns
         -------
-        Mesh or Brep
+        ElementGeometry
             Geometry in element-local coordinates, without features.
 
         """
         raise NotImplementedError
 
-    def compute_local_geometry(self) -> Union[Brep, Mesh]:
+    def compute_local_geometry(self) -> ElementGeometry:
         """Compute feature-evaluated geometry in element coordinates.
 
         Returns
         -------
-        Mesh or Brep
+        ElementGeometry
             A copy of the base geometry with ordered features applied.
 
         Raises
         ------
         TypeError
-            If a feature changes the geometry representation.
+            If a feature changes the geometry representation or is applied
+            to a primitive or shape.
 
         """
         geometry = self.base_geometry.copy()
         for feature in self.features:
+            if not isinstance(geometry, (Mesh, Brep)):
+                raise TypeError("Element features require a Mesh or BRep representation.")
             modified = feature.apply(geometry)
             if isinstance(geometry, Mesh) and not isinstance(modified, Mesh):
                 raise TypeError("A feature applied to Mesh geometry should return a Mesh.")
@@ -455,15 +463,14 @@ class Element(Data):
         """
         stack = []
 
-        if self.transformation:
-            stack.append(self.transformation)
-
-        parent = self.parent
-
-        while parent:
-            if parent.transformation:
-                stack.append(parent.transformation)
-            parent = parent.parent
+        element: Element | None = self
+        while element is not None:
+            if element.transformation is not None:
+                stack.append(element.transformation)
+            grid_transformation = self.model._grid_transformation(element)
+            if grid_transformation is not None:
+                stack.append(grid_transformation)
+            element = element.parent
 
         if self.model.transformation:
             stack.append(self.model.transformation)
@@ -472,30 +479,39 @@ class Element(Data):
             return reduce(mul, stack[::-1])
         return Transformation()
 
-    def compute_model_geometry(self) -> Union[Brep, Mesh]:
+    def compute_model_geometry(self) -> ElementGeometry:
         """Compute unmodified geometry in model coordinates.
 
         Returns
         -------
-        Mesh or Brep
+        ElementGeometry
             Feature-evaluated geometry transformed into model coordinates.
 
-        """
-        return self.local_geometry.transformed(self.modeltransformation)
+        Raises
+        ------
+        ValueError
+            If the placement of an analytic shape includes a non-rigid transformation.
 
-    def compute_final_geometry(self) -> Union[Brep, Mesh]:
+        """
+        geometry = self.local_geometry
+        transformation = self.modeltransformation
+        if isinstance(geometry, Shape) and Transformation.from_frame(Frame.from_transformation(transformation)) != transformation:
+            raise ValueError("Shape placement requires a rigid transformation.")
+        return geometry.transformed(transformation)
+
+    def compute_final_geometry(self) -> ElementGeometry:
         """Compute final model geometry after applying ordered modifiers.
 
         Returns
         -------
-        Mesh or Brep
+        ElementGeometry
             Model geometry after applying ordered modifiers.
 
         Raises
         ------
         TypeError
-            If a modifier changes the target representation between Mesh and
-            BRep or returns unsupported geometry.
+            If a modifier changes the target representation or is applied to
+            a primitive or shape.
 
         Notes
         -----
@@ -508,6 +524,8 @@ class Element(Data):
         for record in self.model.modifier_records_for(self):
             if is_geometry_empty(final_geometry):
                 break
+            if not isinstance(final_geometry, (Mesh, Brep)):
+                raise TypeError("Element modifiers require a Mesh or BRep target representation.")
             source = self.model.element_by_guid(record.source)
             modified = record.modifier.apply(source, final_geometry)
             if isinstance(final_geometry, Mesh) and not isinstance(modified, Mesh):
@@ -618,6 +636,8 @@ class Element(Data):
         tolerance: float = 1e-6,
         minimum_area: float = 1e-2,
         contacttype: type[Contact] = Contact,
+        *,
+        geometry_stage: CollisionGeometryStage = "final",
     ) -> list[Contact]:
         """Compute the contacts between this element and another element.
 
@@ -631,15 +651,25 @@ class Element(Data):
             The minimum area of the contact polygon.
         contacttype
             The contact class to use for the generated contacts.
+        geometry_stage
+            ``"model"`` for placed geometry before modifiers or
+            ``"final"`` for fully evaluated geometry.
 
         Returns
         -------
         list[Contact]
             The contacts between the elements.
 
+        Raises
+        ------
+        ValueError
+            If the geometry stage is unsupported.
+
         """
-        geometry_a = self.final_geometry
-        geometry_b = other.final_geometry
+        if geometry_stage not in {"model", "final"}:
+            raise ValueError(f"Unsupported contact geometry stage: {geometry_stage!r}.")
+        geometry_a = self.geometry_at(geometry_stage)
+        geometry_b = other.geometry_at(geometry_stage)
         if is_geometry_empty(geometry_a) or is_geometry_empty(geometry_b):
             return []
         if isinstance(geometry_a, Mesh) and isinstance(geometry_b, Mesh):
@@ -688,10 +718,10 @@ class Element(Data):
         Returns
         -------
         bool
-            For fast checks, ``False`` guarantees separation and ``True``
-            identifies a conservative collision candidate. Precise mesh checks
-            classify intersection of the triangulated surfaces; precise BRep
-            checks classify native Open CASCADE shapes.
+            Fast checks report whether the bounds meet the requested overlap
+            criteria. Precise mesh checks classify intersection of the
+            triangulated surfaces. Precise BRep checks classify native Open
+            CASCADE shapes.
 
         Raises
         ------
@@ -707,8 +737,12 @@ class Element(Data):
 
         Notes
         -----
-        Mesh and BRep collision pipelines are intentionally separate. This
-        method does not convert or compare mixed representations.
+        Fast checks involving a primitive or shape compare axis-aligned bounds.
+        With touching included, disjoint bounds beyond the tolerance rule out
+        collision, while overlapping bounds can include disjoint geometry.
+        With touching excluded, bounds must overlap by more than the tolerance
+        along every axis. A zero-thickness bound cannot meet that criterion.
+        Precise checks require a pair of meshes or a pair of BReps.
 
         """
         if precision not in {"fast", "precise"}:
@@ -749,6 +783,15 @@ class Element(Data):
                 tolerance=tolerance,
                 include_touching=include_touching,
             )
+        if not isinstance(geometry_a, (Mesh, Brep)) or not isinstance(geometry_b, (Mesh, Brep)):
+            if precision == "fast":
+                return is_intersection_aabb_aabb(
+                    element_geometry_bounds(geometry_a),
+                    element_geometry_bounds(geometry_b),
+                    tolerance=tolerance,
+                    include_touching=include_touching,
+                )
+            raise TypeError("Precise collision involving primitives or shapes requires a Mesh or BRep representation.")
         raise TypeError("Collision checks require two meshes or two BReps; mixed representations are not supported.")
 
     def apply_features(self) -> Union[Mesh, Brep]:

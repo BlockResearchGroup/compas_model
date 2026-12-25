@@ -40,11 +40,14 @@ than triangulating those quads into independently planar faces.
 
 ## Current BRep methodology
 
-`brep_brep_contacts` first calls the active BRep backend's `overlap` method. For
-COMPAS OCC this meshes both shapes and uses
+`brep_brep_contacts` first calls the public `Brep.overlap` method. COMPAS OCCT
+meshes both shapes and uses
 `BRepExtrema_ShapeProximity` to obtain candidate faces. Candidate face sets are
 then cross-compared, filtered by opposite polygon normals, converted to
 `PlanarRegion` geometry with their face holes, and intersected with Shapely.
+
+`Contact.brep` uses `Brep.from_polygon(..., holes=...)` to construct a planar
+face with interior loops through the registered COMPAS geometry backend.
 
 Therefore, “precise BRep contact interface” currently means a planar polygon
 intersection computed from selected BRep face boundaries. Candidate selection
@@ -63,16 +66,13 @@ contact. The BRep tests had previously been disabled and are now active.
 
 The previous single-polygon assumption has been removed. `Polygon`,
 `MultiPolygon`, and polygonal `GeometryCollection` intersections now produce a
-list of connected planar regions. `Contact` stores one authoritative
-`PlanarRegion`; its size is net area, and its BRep and constrained Delaunay mesh
-both preserve holes. Shapely 2.1 or newer is required for the constrained
-triangulation. The region owns the oriented contact frame. When a frame is not
-provided while constructing the region, it is computed as a best-fit frame of
-the exterior boundary and aligned with the boundary normal.
+list of connected Core planar regions. `Contact` stores its oriented frame
+separately. Its size is the net area, and the derived mesh and BRep both
+preserve holes.
 
 ### Candidate generation
 
-`Model.compute_contacts` uses `ElementBVH.nearby_elements`. For each element,
+`Model.find_contacts` uses `ElementBVH.nearby_elements`. For each element,
 the query expands its axis-aligned bounding box by the requested absolute
 `tolerance` in all six directions and traverses the cached model BVH. This is a
 conservative broad phase: it may return false positives, especially when BVH
@@ -81,6 +81,11 @@ Euclidean separation is at most the tolerance. Every unordered pair is
 evaluated once, in model insertion order, which makes contact orientation
 deterministic. Mixed Mesh/BRep pairs are skipped rather than dispatched to an
 unsupported algorithm.
+
+The spatial search and face comparisons use the same geometry stage.
+`geometry_stage="model"` uses placed, feature-evaluated geometry before
+interaction modifiers. `geometry_stage="final"` includes those modifiers
+and is the default. Both stages use model coordinates.
 
 The expansion is absolute and independent of element size. In particular,
 small elements separated by a valid tolerance are no longer missed by the old
@@ -101,11 +106,21 @@ rejected; backend failures are not normalized into a common exception type.
 
 ### Model and interaction-graph updates
 
-Model recomputation is transactional with respect to geometry computation: all
+`find_contacts()` returns contact snapshots without adding or removing
+interaction records. This lets callers compare stages or tolerances in the
+same model. `compute_contacts()` stores the results of the same search.
+
+Model recomputation is transactional with respect to geometry computation. All
 candidate contacts are calculated before the interaction graph is changed. If
 one calculation raises, no graph contacts or edges are changed. Successful
-recomputation replaces all `ContactRecord` instances and clears stale results,
-including pairs that are no longer broad-phase candidates.
+recomputation replaces the previous computed contacts with records tagged
+with the selected geometry stage. Records supplied through `set_contacts()`
+and older saved records without a stage are kept as supplied data.
+
+A change to an element's placement or source geometry invalidates its computed
+contacts at both stages. A modifier change invalidates only its affected
+`"final"` contacts, including those on dependent modifier targets. Unaffected
+pairs keep their contact records.
 
 The model owns contact records and graph edges store only their stable GUID
 references. Explicit relationships and modifiers are independent records, so
@@ -115,9 +130,8 @@ viewer; list position is display order only.
 
 ## Recommended implementation order
 
-1. Add curved, invalid, duplicate-interface, and
-   deterministic-orientation tests before exposing contact interfaces in the
-   custom viewer.
+1. Extend coverage for curved, invalid, and duplicate interfaces and verify
+   deterministic orientation.
 2. Investigate retaining BRep face-pair correspondence from the OCC proximity
    query instead of cross-comparing candidate face sets.
 3. Separate broad-phase, coplanarity, and projection tolerances if real-world
@@ -129,26 +143,13 @@ multiple components and holes.
 
 ## Geometry foundation
 
-The first infrastructure step is implemented as
-`compas_model.geometry.PlanarRegion` and
-`intersection_planar_region_planar_region`:
-
-- a region contains one oriented exterior and zero or more oppositely oriented
-  holes;
-- area is net area, with holes subtracted;
-- regions are validated for coplanarity and valid polygonal topology;
-- intersections return a deterministic list of connected regions;
-- `Polygon`, `MultiPolygon`, and polygonal `GeometryCollection` results are
-  supported, while boundary-only results are discarded;
-- result frames follow the first input, preserving source-to-target contact
-  orientation;
-- regions support COMPAS serialization, transformations, AABBs, and OBBs.
-
-Both contact algorithms and `Contact` now use this primitive. A `Contact`
-requires exactly one authoritative `PlanarRegion`; it does not maintain a
-second frame or source geometry. Read-only accessors expose the exterior
-`polygon`, `points`, `holes`, region `frame`, derived `mesh`, derived `brep`,
-and net `size`, while `Contact.geometry` returns the complete planar region.
+Regions use `compas.geometry.PlanarRegion`. Model projects both operands to
+the contact plane within the requested distance tolerance and delegates the
+XY Boolean to `compas.geometry.boolean_intersection_polygon_polygon`. It
+keeps positive-area components that meet the area threshold, orders them
+deterministically, and orients their exterior and hole loops. Contact frames
+use the source face's reference axes and the net-area centroid of each
+overlap. Desktop uses the same Core regions to draw the fill and boundaries.
 
 ## Verification
 

@@ -71,9 +71,11 @@ After editing:
 ## Core and Optional Dependencies
 
 - Keep the core model infrastructure importable and usable without optional computational or visualization dependencies.
-- Treat collision detection, contact computation, sectioning, clipping, BRep backends, and visualization as optional capabilities, even when their convenience methods are exposed directly on `Model` or `Element`.
+- Include fast collision checks and precise BRep collision in the standard installation, with COMPAS OCCT as a required dependency.
+- Keep Coal-backed precise mesh collision available through the optional `collision` extra.
+- Treat contact computation, sectioning, clipping, and visualization as optional capabilities, even when their convenience methods are exposed directly on `Model` or `Element`.
 - Do not import optional third-party packages eagerly from core package, model, element, or interaction module import paths.
 - Load optional backends only when the corresponding capability is invoked, and raise a focused `ImportError` that identifies the missing dependency and its supported installation method.
 - Keep optional feature state out of core object construction, traversal, hierarchy, interaction graph, collections, serialization, and basic geometry access.
-- Add a minimal-install CI check that imports and exercises the core `Model` and `Element` infrastructure with all optional dependency groups absent.
+- Check the standard installation in CI by exercising core `Model` and `Element` infrastructure and collision detection with all optional dependency groups absent.
 - When adding an optional feature, test both its available-backend behavior and its missing-backend failure behavior.

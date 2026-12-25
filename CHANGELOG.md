@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Added `ElementBVH.overlap_elements` and `Model.collision_candidates` for broad-phase collision searches.
 * Added conservative fast collision queries for mesh and BRep geometry.
 * Added optional Coal-backed precise mesh-surface collision queries.
-* Added optional Open CASCADE-backed precise BRep collision queries with
+* Added Open CASCADE-backed precise BRep collision queries with
   containment and touching semantics.
 * Added reusable prepared Coal collision models for element and model queries.
 * Added `Element.is_collision` and `Model.collisions` with strict mesh/BRep dispatch.
@@ -25,31 +25,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Added serializable planar regions with holes and multi-component planar intersection as shared infrastructure for contacts and sections.
 * Added `aabb_from_points` with support for degenerate point sets.
 * Added separate mesh and OCC BRep section and negative-half-space clipping APIs.
-* Added executable viewer examples for visually verifying mesh and BRep sections and clips.
-* Added backend-neutral render geometry and robust Mapbox Earcut triangulation for polygonal faces with holes.
-* Added runtime geometry revisions, a render-geometry cache, and bidirectional element-view identity mapping.
-* Added serialized metre/millimetre model units and unit-aware viewer quality presets.
-* Added a `ModelViewer` controller for native scene hierarchy construction, GUID lookup, selection, visibility, and geometry refresh.
-* Added a model-specific, multi-selection hierarchy tree with recursive branch visibility and viewport synchronization.
-* Added a read-only selected-element inspector for parameters, tree attributes, materials, geometry metadata, and multi-selection summaries.
-* Added non-hierarchical, overlapping model collections and a corresponding viewer projection.
-* Added an interactive cross-vault example demonstrating the model viewer, collections, inspector, and contact overlay.
+* Added `Model.section` and `Model.clip` for model or element selections, with
+  per-element source GUIDs and a choice of geometry stage before or after modifiers.
+* Added development scripts for verifying mesh and BRep sections and clips.
+* Added serialized metre/millimetre model units and runtime geometry revisions.
+* Added non-hierarchical, overlapping model collections.
+* Added standard COMPAS Desktop support for placing, selecting, and saving Models
+  with their element hierarchies. Use `compas_model.desktop.model_document`
+  to open a Model from Python.
 * Added context-free `MeshElement`, `BrepElement`, and `PrimitiveElement` classes.
+* Added model-owned element definitions and placed instances, with parametric
+  rectangular beam and plate definitions.
+* Added labelled 3D grids and persistent node, span, and face placements.
+  Moving a grid mark invalidates affected geometry and computed contacts.
+* Added analytic shape and primitive representations for definitions and their
+  placed instances, with Desktop drawing and bounding-volume queries.
 * Added a Getting Started tutorial and dedicated example pages for collision, contact, sectioning, and model viewing.
 * Added model-owned interaction, contact, and directed modifier records with stable identities.
+* Added stage selection for contact detection and a headless `Model.find_contacts`
+  query that returns contact snapshots independently of interaction records.
+* Store the geometry stage on computed contacts and invalidate affected records
+  when geometry at that stage changes.
+* Expose computed contact geometry as a Core planar region and display it in
+  Desktop through selectable contact scene objects.
 * Added `BrepDifferenceModifier` for backend-neutral, directed BRep subtraction.
 * Added the PEP 561 `py.typed` marker and an installed-wheel type consumer.
-* Added reproducible core, Viewer, and OCC type-checking gates that collectively
+* Added reproducible core and Desktop type-checking gates that collectively
   cover all source and executable examples.
 
 ### Changed
 
-* Port Model and Element scene registration to stable scene objects. Viewer
-  creates transient element render helpers, and ModelViewer uses Viewer
-  selection and refresh while retaining its existing hierarchy and controls.
+* Use COMPAS Desktop for the `viz` extra and development scripts.
+* Use Core planar regions for contacts and sections, and Core triangulation
+  for display. Import the shared bounding-box, distance, and intersection
+  helpers from `compas.geometry`.
+* Require COMPAS OCCT for the BRep backend. Model uses the public
+  `Brep.distance_to_brep` and `Brep.from_polygon` operations for precise collision
+  and contact faces with holes.
+* Register Model and Element drawing through the Core Scene operations for Desktop.
 * Modernized development environments, direct quality commands, strict
-  documentation, artifact verification, and release automation around uv while
-  keeping Coal, COMPAS OCC, and COMPAS Viewer in explicit integration jobs.
+  documentation, artifact verification, and release automation around uv and
+  COMPAS Actions v2. The standard matrix exercises OCCT, with Coal enabled on
+  Linux and macOS and a separate job for Desktop.
 * Added Pyright to the development dependency set.
 * Changed the minimum supported Python version to 3.12 and the tested matrix to Python 3.12–3.14.
 * Changed BVH object storage from positional tuples to named `BVHObject` records.
@@ -57,7 +74,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Improved BVH construction for empty inputs, depth limits, multi-object leaves, and planar bounding boxes.
 * Changed model and element mutations to invalidate cached spatial acceleration structures.
 * Changed geometry-affecting model operations to invalidate prepared collision models and derived element geometry.
-* Added numerical collision stress tests and explicit CI verification of the optional Coal and COMPAS OCC backends.
+* Added numerical collision stress tests and explicit CI verification of Coal and COMPAS OCCT.
 * Changed mesh and BRep contact calculation to return hole-aware, multi-component planar regions with consistent net-area geometry.
 * Separated geometry-only section results from clips containing retained geometry behind the cutting plane.
 * Changed viewer element rendering to triangulate filled faces while displaying only original Mesh edges or BRep boundaries.
@@ -67,7 +84,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Simplified the documentation navigation, API page tables of contents, and optional relationship backlinks.
 * Changed the interaction graph to index record GUIDs instead of owning unmanaged contact and modifier payload attributes.
 * Simplified `Contact` construction to require one authoritative `PlanarRegion`; Mesh and BRep representations are now derived lazily and are not serialized.
-* Kept COMPAS OCC imports local to native BRep operations and added concise Conda installation guidance to their import errors.
+* Skip geometry-free groups in collision and contact queries while retaining
+  elements that have geometry at the requested evaluation stage.
 * Changed geometry cache invalidation to update only affected elements, hierarchy descendants, and transitive directed-modifier targets.
 * Consolidated contact and modifier lookup on interaction-record queries instead of parallel payload-only model methods.
 * Defined feature-before-modifier geometry evaluation, explicit modifier order, cycle rejection, representation preservation, and targeted reorder invalidation.
@@ -82,19 +100,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   materialize shapes through `to_polygonal_surface(...)` and BReps through
   `to_tessellation(...)` before converting to half-edge meshes.
 * Updated the package dependency baseline to COMPAS 3.
-* Changed COMPAS Viewer scene-object registration to use the installed plugin
-  entry point with an explicit `compas_viewer` runtime requirement while
-  keeping viewer imports deferred until registration.
+* Register Desktop drawing through the installed plugin entry point and defer
+  Desktop imports until visualization is requested.
 * Extended Ruff and Pyright checks to executable repository and documentation
   examples, and updated examples to current typed framework APIs.
-* Declared the direct NumPy and SciPy runtime dependencies used by COMPAS Model.
-* Changed the OCC integration environment so Conda provides PythonOCC while CI
-  overlays an exact COMPAS OCC candidate commit.
+* Use NumPy for PCA and remove the direct SciPy dependency.
 * Strengthened distribution verification with pure-wheel tags, typing metadata,
   and a wheel rebuilt from the source distribution.
 
 ### Removed
 
+* Removed support for the legacy COMPAS Viewer backend and its `ModelViewer` controller.
 * Removed the domain-specific `BeamElement`, `ColumnElement`, and `PlateElement` classes and their feature placeholders; domain semantics now belong in downstream packages.
 * Removed the obsolete custom KD-tree, model nearest-neighbour endpoints, and unimplemented BVH nearest-neighbour stubs; contact detection uses the model BVH.
 * Removed the custom `ElementTree` and `InteractionGraph` wrappers; `ElementNode` remains as the thin element-specific tree-node specialization.

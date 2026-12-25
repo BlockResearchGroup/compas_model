@@ -1,8 +1,8 @@
 # Collision detection methodology
 
 Collision detection is split into a **broad phase** and a **precise phase**.
-Meshes and boundary representations (BReps) follow separate pipelines;
-the implementation never converts or compares mixed representations.
+Precise collision uses a mesh-surface or BRep pipeline according to the
+element representation. Each precise query requires two meshes or two BReps.
 
 ## Current capability
 
@@ -29,15 +29,15 @@ Base and local geometry are deliberately unsupported because elements do not
 necessarily share a coordinate system at those stages. Both elements in a pair
 always use the same requested stage.
 
-Fast queries are conservative. A `False` result means the two geometry bounds
-are separated. A `True` result means only that their bounds overlap, so the
-underlying geometries can still be disjoint. This distinction is intentional:
-the fast query is suitable for pruning, not for proving geometric intersection.
+Fast queries compare axis-aligned bounds, including when a pair contains a
+primitive or an analytic shape. With touching included, disjoint bounds beyond
+the tolerance rule out collision. Overlapping bounds can still enclose disjoint
+geometry. With touching excluded, bounds must overlap on each axis by more
+than the tolerance. A bound with zero thickness along an axis fails that test.
 
 Precise mesh collision is implemented by Coal. Precise BRep collision is
-implemented for COMPAS OCC BReps using their native Open CASCADE shapes. Other
-BRep backends fail explicitly rather than being tessellated or silently routed
-through the mesh pipeline.
+implemented through the public COMPAS BRep operations. Each query requires
+support for its operation from the registered geometry backend.
 
 The exported `is_polyhedron_polyhedron_collision` function remains an
 unimplemented legacy placeholder. Polyhedron collision semantics are outside
@@ -68,14 +68,7 @@ Positive tolerance is passed to Coal as its collision security margin. This
 causes separated surfaces within the requested distance to count as colliding.
 Negative tolerances are rejected.
 
-Coal is optional for ordinary use. Install the collision extra or the conda
-package when precise mesh queries are needed:
-
-```bash
-pip install "compas_model[collision]"
-# or
-conda install -c conda-forge coal
-```
+Enable Coal using the [precise mesh collision setup](../installation.md#precise-mesh-collision).
 
 Standalone `is_mesh_mesh_collision` calls prepare both Coal triangle hierarchies
 for that query. Elements cache prepared hierarchies separately for model and
@@ -85,17 +78,14 @@ most once and reuses it across candidate pairs and subsequent calls.
 
 ## Precise BRep collision
 
-`is_brep_brep_collision` operates directly on the native shapes stored by
-`compas_occ.brep.OCCBrep`; it does not tessellate them. Input topology is
-passed directly to Open CASCADE, which reports failures from the native query.
+`is_brep_brep_collision` calls public `compas.geometry.Brep` operations. The
+registered geometry backend evaluates them on its BRep representation.
 
-When touching is included, `BRepExtrema_DistShapeShape` computes the minimum
-distance between the two shapes. A distance less than or equal to `tolerance`
-is a collision. Intersecting boundaries and solid containment both produce
-zero distance, so this path detects containment as well as contact. The
-effective comparison tolerance is never smaller than Open CASCADE's
-`Precision::Confusion()` resolution; this absorbs kernel-level floating-point
-residuals at analytically tangent curved surfaces.
+When touching is included, `Brep.distance_to_brep` computes the minimum
+distance between the two shapes. The backend must report zero for intersecting
+boundaries and solid containment. Model compares the distance to the larger of
+`tolerance` and `1e-7` in geometry units. This retains the numerical floor of
+the original Open CASCADE query for tangent surfaces.
 
 When touching is excluded, both BReps must be solids. The implementation
 computes their Boolean common and requires a positive-volume solid result.
@@ -105,15 +95,10 @@ touching: a non-negative distance cannot express penetration depth for
 arbitrary BReps, so this combination raises `NotImplementedError` rather than
 guessing.
 
-Kernel query failures are reported as `RuntimeError`. Other backend and input
-errors propagate from COMPAS OCC and Open CASCADE. COMPAS OCC is not available
-from PyPI, so precise BRep queries require a Conda environment:
-
-```bash
-conda create -n model -c conda-forge python=3.12 compas_occ
-conda activate model
-python -m pip install compas_model
-```
+The development lock includes the Core API from
+[COMPAS PR #1570](https://github.com/compas-dev/compas/pull/1570).
+Touching-inclusive queries raise `ImportError` if the registered geometry
+backend lacks a `Brep.distance_to_brep` implementation.
 
 ## Bounding boxes and tolerances
 
@@ -192,8 +177,8 @@ tolerance-expanded, contained, curved, small-volume, large-coordinate,
 degenerate, empty, and invalid inputs. They also verify polygon triangulation,
 unique self-collision pairs, dual-tree traversal, mixed AABB/OBB traversal,
 prepared-model reuse and invalidation, and explicit failures for unsupported
-precise semantics. CI imports both optional backends explicitly so these tests
-cannot silently disappear through dependency-based skips.
+precise semantics. Linux and macOS CI run the Coal collision tests. The
+standard matrix verifies native BRep distance through the public COMPAS API.
 
 Run the checks in the development environment with:
 
@@ -205,7 +190,8 @@ uv run ruff format --check .
 uv run --group docs --extra viz mkdocs build --strict
 ```
 
-The native BRep tests and the complete source-and-example Pyright gate use the
-Conda and uv overlay procedure documented in [Installation](../installation.md#development).
+The locked development environment exercises the OCCT-backed BRep tests. The
+Desktop extra is used for the complete source-and-example Pyright gate. See
+[Development installation](../installation.md#development).
 
 See [References](references.md) for the underlying algorithms and backends.
