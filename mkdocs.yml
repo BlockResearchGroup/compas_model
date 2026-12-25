@@ -150,7 +150,10 @@ nav:
   - Examples:
       - Overview: examples/index.md
       - Masonry Cross Vault: examples/cross_vault.md
+      - Timber Floor Cassette: examples/timber_floor_cassette.md
       - Small Building: examples/small_building.md
+      - Tensile Shade Canopy: examples/tensile_canopy.md
+      - Timber Handling Robot: examples/timber_handling_robot.md
   - Reference:
       - Algorithms:
           - Overview: reference/compas_model.algorithms.md
