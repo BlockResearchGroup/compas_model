@@ -13,9 +13,11 @@ or `--no-viewer` to check both target positions headlessly.
 
 ## Script
 
+<!-- fmt:off -->
 ```python
 --8<-- "docs/assets/examples/timber-handling-robot/timber_handling_robot.py"
 ```
+<!-- fmt:on -->
 
 Each joint is a group with a transformation relative to its parent. Changing
 the shoulder angle therefore moves the elbow, wrist, gripper, and timber

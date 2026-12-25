@@ -1,3 +1,5 @@
+from typing import assert_type
+
 import numpy as np
 
 from compas.geometry import Frame
@@ -7,6 +9,11 @@ from compas_model.algorithms.contacts import is_opposite_vector_vector
 from compas_model.algorithms.contacts import polygon_polygon_overlap
 from compas.geometry import PlanarRegion
 from compas_model.geometry import SectionResult
+from compas_model.models import Model
+
+
+class SampleModel(Model):
+    pass
 
 
 tuple_result: bool | np.bool_ = is_opposite_vector_vector((1, 0, 0), (-1, 0, 0))
@@ -19,6 +26,7 @@ regions: list[PlanarRegion] = polygon_polygon_overlap(
     minimum_area=0.0,
 )
 distance: float = SectionResult(Frame.worldXY()).signed_distance(Point(0, 0, 1))
+assert_type(SampleModel.__from_data__(SampleModel().__data__), SampleModel)
 
 assert tuple_result
 assert array_result

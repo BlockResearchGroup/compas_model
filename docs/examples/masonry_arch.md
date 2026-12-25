@@ -13,9 +13,11 @@ joints and the two keystone joint areas headlessly.
 
 ## Script
 
+<!-- fmt:off -->
 ```python
 --8<-- "docs/assets/examples/masonry-arch/masonry_arch.py"
 ```
+<!-- fmt:on -->
 
 `VoussoirDefinition` generates a faceted block from its radius, thickness,
 depth, and angle. The standard blocks each turn through 16°, and the keystone

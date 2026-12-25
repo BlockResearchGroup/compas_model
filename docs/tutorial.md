@@ -53,6 +53,18 @@ model.add_interaction(left, right)
 This creates an `InteractionRecord`. Its graph edge can also reference
 computed contacts or directed modifiers between the same elements.
 
+## Assign a material
+
+Register a material once and assign it to the elements that use it.
+
+```python
+from compas_model.materials import Concrete
+
+concrete = Concrete.from_strength_class("C30")
+model.add_material(concrete)
+model.assign_material(concrete, elements=[left, right])
+```
+
 ## Inspect the model
 
 Look up an element by name or GUID, inspect its placed bounds, and query the
@@ -110,11 +122,13 @@ starting at the same corner.
 from compas_model.grids import Grid
 
 building = Model()
-grid = building.add_grid(Grid(
-    u={"A": 0.0, "B": 4.5},
-    v={"1": 0.0, "2": 3.0},
-    w={"Ground": 0.0, "Upper": 3.2},
-))
+grid = building.add_grid(
+    Grid(
+        u={"A": 0.0, "B": 4.5},
+        v={"1": 0.0, "2": 3.0},
+        w={"Ground": 0.0, "Upper": 3.2},
+    )
+)
 column_type = building.add_definition(BeamDefinition(3.2, 0.3, 0.3))
 column = building.add_instance(
     column_type,
@@ -307,6 +321,19 @@ for details on working with individual geometries.
 </figure>
 
 </div>
+
+## Save and reload a model
+
+Write the model to COMPAS JSON to carry its authored data and stored
+interaction records between sessions.
+
+```python
+from compas.data import json_dump, json_load
+
+json_dump(model, "two-blocks.json")
+reloaded = json_load("two-blocks.json")
+print(reloaded.element_by_guid(str(left.guid)).name)  # Left
+```
 
 ## Visualise in COMPAS Desktop
 

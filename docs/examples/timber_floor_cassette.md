@@ -13,9 +13,11 @@ headlessly.
 
 ## Script
 
+<!-- fmt:off -->
 ```python
 --8<-- "docs/assets/examples/timber-floor-cassette/timber_floor_cassette.py"
 ```
+<!-- fmt:on -->
 
 The joists share a beam definition and the panels share a plate definition.
 The 3 mm seam sits over the centre joist. Each panel bears on a 21 mm strip

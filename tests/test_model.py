@@ -910,6 +910,16 @@ def test_model_fast_collisions_honor_positive_tolerance_outside_bvh_candidates()
     assert list(model.collisions(tolerance=0.02)) == [(elements[0], elements[1])]
 
 
+def test_from_data_preserves_model_subclass():
+    class SampleModel(Model):
+        pass
+
+    original = SampleModel(unit="MM")
+    restored = SampleModel.__from_data__(original.__data__)
+    assert isinstance(restored, SampleModel)
+    assert restored.unit == original.unit
+
+
 def test_grouped_model_supports_spatial_queries_at_both_geometry_stages():
     model = Model()
     group = model.add_element(Group())

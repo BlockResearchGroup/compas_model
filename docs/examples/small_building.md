@@ -13,9 +13,11 @@ opening Desktop.
 
 ## Script
 
+<!-- fmt:off -->
 ```python
 --8<-- "docs/assets/examples/small-building/small_building.py"
 ```
+<!-- fmt:on -->
 
 Both storeys use the same grid, with named axes in plan and separate marks
 for the two floors and roof. Columns use vertical spans. Beams and walls

@@ -14,9 +14,11 @@ headless session.
 
 ## Script
 
+<!-- fmt:off -->
 ```python
 --8<-- "docs/assets/examples/cross-vault/cross_vault.py"
 ```
+<!-- fmt:on -->
 
 The script interprets the OBJ coordinates as millimetres. It preserves the
 polygonal block faces for the planar contact query. In the viewer, red surfaces

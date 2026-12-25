@@ -17,9 +17,11 @@ and run `python tensile_canopy.py`.
 
 ## Script
 
+<!-- fmt:off -->
 ```python
 --8<-- "docs/assets/examples/tensile-canopy/tensile_canopy.py"
 ```
+<!-- fmt:on -->
 
 The quad grid represents the membrane as a network of tension members. A
 force density is axial force divided by edge length. The four corners have
