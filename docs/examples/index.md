@@ -1,5 +1,7 @@
 # Examples
 
+- [Masonry arch](masonry_arch.md) places repeated instances of a voussoir type
+  and measures the keystone joints.
 - [Masonry cross vault](cross_vault.md) computes interfaces between blocks and
   inspects a block's contact neighbourhood in COMPAS Desktop.
 - [Timber floor cassette](timber_floor_cassette.md) places repeated beams and

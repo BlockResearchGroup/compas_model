@@ -149,6 +149,7 @@ nav:
       - License: license.md
   - Examples:
       - Overview: examples/index.md
+      - Masonry Arch: examples/masonry_arch.md
       - Masonry Cross Vault: examples/cross_vault.md
       - Timber Floor Cassette: examples/timber_floor_cassette.md
       - Small Building: examples/small_building.md
