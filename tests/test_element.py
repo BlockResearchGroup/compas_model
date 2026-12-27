@@ -7,10 +7,56 @@ from compas.geometry import Box
 from compas.geometry import Brep
 from compas.geometry import Translation
 from compas_model.elements import BrepElement
+from compas_model.elements import Element
 from compas_model.elements import Feature
 from compas_model.elements import MeshElement
 from compas_model.elements import PrimitiveElement
+from compas_model.materials import Material
 from compas_model.models import Model
+
+
+class SizedElement(Element):
+    def __init__(self, length, *, width):
+        super().__init__()
+        self.length = length
+        self.width = width
+
+
+class ParametricBox(Element):
+    def __init__(self, size, **kwargs):
+        super().__init__(geometry=Box(size), **kwargs)
+        self.size = size
+
+    @property
+    def __data__(self):
+        data = super().__data__
+        del data["geometry"]
+        return data
+
+
+def test_element_serializes_current_values_accepted_by_its_constructor():
+    element = SizedElement(2, width=3)
+    element.width = 4
+    element.attributes = {"part_mark": "A1"}
+    assert element.__data__ == {"length": 2, "width": 4, "attributes": {"part_mark": "A1"}}
+
+    restored = json_loads(json_dumps(element))
+    assert restored.length == 2
+    assert restored.width == 4
+    assert restored.attributes == element.attributes
+
+
+def test_element_can_override_compiled_data_and_keep_forwarded_parameters():
+    material = Material(name="Test material")
+    element = ParametricBox(2, material=material, transformation=Translation.from_vector([1, 0, 0]))
+    element.transformation = Translation.from_vector([3, 0, 0])
+    assert "geometry" not in element.__data__
+    assert element.__data__["material"] == str(material.guid)
+
+    restored = element.copy()
+    assert restored.geometry.xsize == 2
+    assert restored.transformation.translation_vector == [3, 0, 0]
+    assert restored.__data__["material"] == str(material.guid)
 
 
 def test_mesh_element_geometry_bounds_and_serialization():
@@ -60,6 +106,10 @@ def test_primitive_element_evaluates_to_mesh_and_serializes_primitive():
 
     assert isinstance(element.localgeometry, Mesh)
     assert element.aabb.xsize == pytest.approx(2)
+    assert "geometry" not in element.__data__
+    restored = json_loads(json_dumps(element))
+    assert isinstance(restored, PrimitiveElement)
+    assert restored.primitive.xsize == pytest.approx(2)
 
 
 # def test_is_dirty_setter():

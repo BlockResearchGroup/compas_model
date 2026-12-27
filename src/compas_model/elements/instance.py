@@ -34,11 +34,6 @@ class ElementInstance(_GeometryElement):
 
     """
 
-    @property
-    def __data__(self) -> dict:
-        """Store the definition reference and the instance-specific data."""
-        return {**super().__data__, "definition_guid": self.definition_guid}
-
     def __init__(
         self,
         definition_guid: UUID | str,
@@ -49,10 +44,8 @@ class ElementInstance(_GeometryElement):
         name: str | None = None,
         attributes: Mapping[str, AttributeValue] | None = None,
     ) -> None:
-        super().__init__(transformation=transformation, features=features, name=name, attributes=attributes)
+        super().__init__(transformation=transformation, features=features, material=material, name=name, attributes=attributes)
         self._definition_guid = str(UUID(str(definition_guid)))
-        if material is not None:
-            self.material = material
 
     @property
     def definition_guid(self) -> str:

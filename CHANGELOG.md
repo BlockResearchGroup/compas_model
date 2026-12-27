@@ -57,6 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+* Compile element serialization data from constructor parameters, with per-type overrides.
 * Use COMPAS Desktop for the `viz` extra and development scripts.
 * Use Core planar regions for contacts and sections, and Core triangulation
   for display. Import the shared bounding-box, distance, and intersection

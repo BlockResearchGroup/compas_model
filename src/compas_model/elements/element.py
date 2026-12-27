@@ -1,8 +1,11 @@
 from collections.abc import Mapping
 from collections.abc import Sequence
 from copy import deepcopy
+from functools import cache
 from functools import reduce
 from functools import wraps
+from inspect import Parameter
+from inspect import signature
 from operator import mul
 from typing import TYPE_CHECKING
 from typing import Any
@@ -86,6 +89,28 @@ class Feature(Data):
 FeatureType = TypeVar("FeatureType", bound=Feature)
 
 
+@cache
+def _constructor_parameters(element_type: "type[Element]") -> Mapping[str, Parameter]:
+    """Collect named constructor parameters, including those forwarded to base classes."""
+    parameters: dict[str, Parameter] = {}
+    for base in element_type.__mro__:
+        initializer = base.__dict__.get("__init__")
+        if initializer is None:
+            continue
+
+        # A constructor with **kwargs can forward its base class arguments.
+        accepts_kwargs = False
+        for parameter in tuple(signature(initializer).parameters.values())[1:]:
+            if parameter.kind == Parameter.VAR_KEYWORD:
+                accepts_kwargs = True
+            elif parameter.kind in (Parameter.POSITIONAL_OR_KEYWORD, Parameter.KEYWORD_ONLY):
+                parameters.setdefault(parameter.name, parameter)
+
+        if base is Element or not accepts_kwargs:
+            break
+    return parameters
+
+
 class Element(Data):
     """Base class for all elements in the model.
 
@@ -102,7 +127,7 @@ class Element(Data):
         A list of features that define the detailed geometry of the element.
         Features are defined in the local coordinate system of the element.
     material
-        The material of the element.
+        The element material or its GUID in the model.
     name
         The name of the element.
     attributes
@@ -115,20 +140,18 @@ class Element(Data):
     graphnode: str
 
     @property
-    def __data__(self) -> dict:
-        data: dict[str, Any] = {
-            "transformation": self.transformation,
-            "features": self.features,
-            "name": self.name,
-            "material": self._material,
-        }
-        if self._attributes:
+    def __data__(self) -> dict[str, Any]:
+        """Compile constructor data from the element's current attributes."""
+        parameters = _constructor_parameters(type(self))
+        data = {name: self._material if name == "material" else getattr(self, name) for name in parameters if name != "attributes"}
+        attributes = parameters.get("attributes")
+        if self._attributes or (attributes is not None and attributes.default is not None):
             data["attributes"] = self.attributes
         return data
 
     @classmethod
     def __from_data__(cls, data: dict[str, Any]) -> Self:
-        if "attributes" not in data:
+        if "attributes" not in data or "attributes" in _constructor_parameters(cls):
             return super().__from_data__(data)
         data = dict(data)
         attributes = data.pop("attributes")
@@ -141,7 +164,7 @@ class Element(Data):
         geometry: ElementGeometry | None = None,
         transformation: Optional[Transformation] = None,
         features: Optional[Sequence[Union[Feature, FeatureType]]] = None,
-        material: Optional[Material] = None,
+        material: Material | str | None = None,
         name: Optional[str] = None,
         *,
         attributes: Mapping[str, AttributeValue] | None = None,
@@ -158,7 +181,7 @@ class Element(Data):
         self._features = list(features or [])
         self._attributes = {} if attributes is None else _copy_attributes(attributes)
         self._material = None
-        if material:
+        if material is not None:
             self.material = material
 
         self._basegeometry = None

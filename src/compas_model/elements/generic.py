@@ -97,7 +97,7 @@ class MeshElement(_GeometryElement):
     features
         Features applied in order before model transformations and modifiers.
     material
-        The element material.
+        The element material or its GUID in the model.
     name
         The element name.
     attributes
@@ -105,18 +105,12 @@ class MeshElement(_GeometryElement):
 
     """
 
-    @property
-    def __data__(self) -> dict:
-        data = super().__data__
-        data["geometry"] = self.geometry
-        return data
-
     def __init__(
         self,
         geometry: Mesh,
         transformation: Optional[Transformation] = None,
         features: Optional[list[Feature]] = None,
-        material: Optional[Material] = None,
+        material: Material | str | None = None,
         name: Optional[str] = None,
         *,
         attributes: Mapping[str, AttributeValue] | None = None,
@@ -147,7 +141,7 @@ class BrepElement(_GeometryElement):
     features
         Features applied in order before model transformations and modifiers.
     material
-        The element material.
+        The element material or its GUID in the model.
     name
         The element name.
     attributes
@@ -155,18 +149,12 @@ class BrepElement(_GeometryElement):
 
     """
 
-    @property
-    def __data__(self) -> dict:
-        data = super().__data__
-        data["geometry"] = self.geometry
-        return data
-
     def __init__(
         self,
         geometry: Brep,
         transformation: Optional[Transformation] = None,
         features: Optional[list[Feature]] = None,
-        material: Optional[Material] = None,
+        material: Material | str | None = None,
         name: Optional[str] = None,
         *,
         attributes: Mapping[str, AttributeValue] | None = None,
@@ -198,7 +186,7 @@ class PrimitiveElement(MeshElement):
         Mesh features applied in order before model transformations and
         modifiers.
     material
-        The element material.
+        The element material or its GUID in the model.
     name
         The element name.
     attributes
@@ -206,19 +194,12 @@ class PrimitiveElement(MeshElement):
 
     """
 
-    @property
-    def __data__(self) -> dict:
-        data = super().__data__
-        data.pop("geometry")
-        data["primitive"] = self.primitive
-        return data
-
     def __init__(
         self,
         primitive: Shape,
         transformation: Optional[Transformation] = None,
         features: Optional[list[Feature]] = None,
-        material: Optional[Material] = None,
+        material: Material | str | None = None,
         name: Optional[str] = None,
         *,
         attributes: Mapping[str, AttributeValue] | None = None,
