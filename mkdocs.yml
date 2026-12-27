@@ -177,7 +177,6 @@ nav:
           - Section Results: reference/geometry/section.md
           - Mesh Sections and Clips: reference/geometry/mesh_section.md
           - BRep Sections and Clips: reference/geometry/brep_section.md
-      - Grids and Placements: reference/compas_model.grids.md
       - Interactions:
           - Overview: reference/compas_model.interactions.md
           - Contacts: reference/interactions/contact.md
@@ -186,6 +185,7 @@ nav:
       - Models:
           - Overview: reference/compas_model.models.md
           - Model: reference/models/model.md
+          - Grids and Placements: reference/models/grid_placements.md
           - Collections: reference/models/collection.md
           - Element Nodes: reference/models/elementtree.md
           - Element BVH: reference/models/bvh.md

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from collections.abc import Callable
 from collections.abc import Generator
 from collections.abc import Iterable
@@ -9,6 +11,7 @@ from enum import IntFlag
 from enum import auto
 from itertools import combinations
 from math import isfinite
+from typing import TYPE_CHECKING
 from typing import Literal
 from typing import Optional
 from typing import Self
@@ -43,9 +46,6 @@ from compas_model.geometry import SectionElementResult
 from compas_model.geometry import SectionResult
 from compas_model.geometry import is_geometry_empty
 from compas_model.geometry.element import element_geometry_bounds
-from compas_model.grids import Grid
-from compas_model.grids import GridAxis
-from compas_model.grids import GridPlacement
 from compas_model.interactions import Contact
 from compas_model.interactions import ContactRecord
 from compas_model.interactions import InteractionRecord
@@ -58,6 +58,12 @@ from .bvh import ElementBVH
 from .bvh import ElementOBBNode
 from .collection import Collection
 from .elementtree import ElementNode
+
+if TYPE_CHECKING:
+    # The spatial grid API is currently available from the COMPAS Grid development checkout.
+    from compas_grid.grid import Grid  # pyright: ignore[reportMissingImports]
+    from compas_grid.grid import GridAxis  # pyright: ignore[reportMissingImports]
+    from compas_grid.grid import GridPlacement  # pyright: ignore[reportMissingImports]
 
 ElementType = TypeVar("ElementType", bound=Element)
 ModelUnit = Literal["M", "MM"]
@@ -899,8 +905,8 @@ class Model(Datastructure):
         """Return the current grid with the given GUID."""
         return self._grids[str(guid)]
 
-    def add_grid(self, grid: Grid) -> Grid:
-        """Register a grid for use in element placements."""
+    def add_grid[GridType: Grid](self, grid: GridType) -> GridType:
+        """Register a COMPAS Grid object for use in element placements."""
         guid = str(grid.guid)
         if guid in self._grids:
             raise ValueError(f"A grid with GUID {guid} already belongs to this model.")
@@ -916,7 +922,7 @@ class Model(Datastructure):
     def _grid_transformation(self, element: Element) -> Transformation | None:
         placement = self._grid_placements.get(str(element.guid))
         if placement is not None:
-            return Transformation.from_frame(self.grid_by_guid(placement.grid_guid).resolve(placement))
+            return self.grid_by_guid(placement.grid_guid).transformation(placement)
         return None
 
     def set_grid_placement(self, element: Element, placement: GridPlacement | None) -> None:
@@ -954,8 +960,8 @@ class Model(Datastructure):
         label
             Label of an existing mark on that axis.
         distance
-            New distance from the grid origin along the axis. The new
-            distance must preserve the order of the marks on that axis.
+            New coordinate on the grid axis. For linear grids this is a signed
+            distance from the grid origin. It must preserve the order of the marks.
 
         Returns
         -------
@@ -964,9 +970,9 @@ class Model(Datastructure):
 
         """
         grid = self.grid_by_guid(grid_guid)
-        updated = grid._with_moved_mark(axis, label, distance)
+        updated = grid.with_moved_mark(axis, label, distance)
         guid = str(grid.guid)
-        axis_index = ("u", "v", "w").index(axis)
+        axis_index = grid.axes.index(axis)
         moved = [
             self.element_by_guid(element_guid)
             for element_guid, placement in self._grid_placements.items()

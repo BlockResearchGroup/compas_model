@@ -321,6 +321,48 @@ def test_model_document_uses_stock_viewer_and_applies_scene_placement(desktop):
         viewer.window.close()
 
 
+def test_stock_viewer_draws_used_grids_once_per_placement_frame(desktop, tmp_path):
+    grid_types = pytest.importorskip("compas_grid.linear")
+    grid_scene = pytest.importorskip("compas_grid.scene")
+    from compas_desktop import Viewer
+
+    model = Model()
+    model.transformation = Translation.from_vector([10, 0, 0])
+    grid = model.add_grid(grid_types.UVGrid({"A": 0, "B": 4}, {"1": 0}, name="Layout"))
+    model.add_grid(grid_types.UVGrid({"A": 0}, {"1": 0}, name="Unused"))
+    local = model.add_element(Group(name="Local"))
+    offset = model.add_element(Group(name="Offset", transformation=Translation.from_vector([0, 5, 0])))
+    for parent in (None, local, offset):
+        element = MeshElement(Box().to_polygonal_surface().to_mesh())
+        model.add_element(element, parent=parent, placement=grid.node("B", "1"))
+
+    document = model_document(model)
+    (root,) = document.scene.root.children
+    root.transformation = Translation.from_vector([20, 0, 0])
+    viewer = Viewer(document)
+    try:
+
+        def verify_grid_drawing():
+            (root,) = viewer.scene.root.children
+            elements, grids = root.children
+            assert (elements.name, grids.name) == ("Elements", "Grids")
+            ground_grid, offset_grid = grids.children
+            for occurrence, y in ((ground_grid, 0), (offset_grid, 5)):
+                assert isinstance(occurrence, grid_scene.GridObject)
+                assert occurrence.grid.guid == grid.guid
+                positions = viewer._presenter.drawing.positions(frozenset({occurrence.guid}))
+                assert positions.min(axis=0).tolist() == [30, y, 0]
+                assert positions.max(axis=0).tolist() == [34, y, 0]
+
+        verify_grid_drawing()
+        path = tmp_path / "layout.compasscene"
+        viewer.save_document(path)
+        viewer.open_document(path)
+        verify_grid_drawing()
+    finally:
+        viewer.window.close()
+
+
 def test_native_picking_selects_an_element_in_the_stock_scene_tree(desktop):
     from PySide6.QtCore import Qt
     from PySide6.QtOpenGLWidgets import QOpenGLWidget

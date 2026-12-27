@@ -4,13 +4,14 @@ import sys
 from itertools import pairwise
 from itertools import product
 
+from compas_grid import UVWGrid
+
 from compas.geometry import Box
 from compas.geometry import Frame
 from compas.geometry import Translation
 from compas_model.definitions import BeamDefinition
 from compas_model.definitions import PlateDefinition
 from compas_model.elements import PrimitiveElement
-from compas_model.grids import Grid
 from compas_model.models import Model
 
 # =============================================================================
@@ -34,7 +35,7 @@ clear_width = width - 2 * column_width
 model = Model(name="Two-storey concrete frame", unit="M")
 levels = ("Ground", "Upper", "Roof")
 grid = model.add_grid(
-    Grid(
+    UVWGrid(
         u={"A": column_width / 2, "B": length - column_width / 2},
         v={"1": column_width / 2, "2": width - column_width / 2},
         w={name: index * storey_height for index, name in enumerate(levels)},

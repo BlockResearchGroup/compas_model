@@ -143,21 +143,24 @@ attributes.
 
 ## Place elements on a grid
 
-Use three axes of labelled marks to place elements in a named layout. The
-marks are distances along a COMPAS `Frame` and can be spaced independently.
-A node uses the grid orientation. A span starts at its first node and
-points toward its second. A face is centered between two ordered sides
-starting at the same corner.
+Use COMPAS Grid to place elements in a labelled layout. A `UVWGrid` has three
+independently spaced coordinate directions. Use a `UVGrid` for a layout with
+two directions. A node uses the local grid orientation. By default, a span
+starts at its first node and points toward its second, and a face is centered
+between its two ordered sides.
 
 ```python
-from compas_model.grids import Grid
+from compas_grid import UVWGrid
 
 building = Model()
 grid = building.add_grid(
-    Grid(
-        u={"A": 0.0, "B": 4.5},
-        v={"1": 0.0, "2": 3.0},
-        w={"Ground": 0.0, "Upper": 3.2},
+    UVWGrid.from_spacing(
+        ("A", "B"),
+        ("1", "2"),
+        ("Ground", "Upper"),
+        u_spacing=4.5,
+        v_spacing=3.0,
+        w_spacing=3.2,
     )
 )
 column_type = building.add_definition(BeamDefinition(3.2, 0.3, 0.3))
@@ -176,7 +179,8 @@ frame. The model stores the grid and the reference by GUID, so moving a mark
 preserves element identities and authored interactions. Computed contacts are
 invalidated for elements whose placement changes. A placement is rigid.
 Update a shared definition separately if a grid edit should resize its
-elements. See the [small building example](examples/small_building.md).
+elements. See [grid placements](reference/models/grid_placements.md) and the
+[small building example](examples/small_building.md).
 
 ## Check collisions
 

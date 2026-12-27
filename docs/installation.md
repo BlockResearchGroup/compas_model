@@ -21,6 +21,18 @@ python -m pip install "compas_model[viz]"
 The `viz` extra installs COMPAS Desktop. See
 [how to view a model in Desktop](tutorial.md#visualise-in-compas-desktop).
 
+## Grid placements
+
+The `grid` extra installs COMPAS Grid for labelled layouts and element
+placement.
+
+```bash
+python -m pip install "compas_model[grid]"
+```
+
+See
+[how to place elements on a grid](tutorial.md#place-elements-on-a-grid).
+
 ## Precise mesh collision
 
 Precise mesh-surface collision uses the optional Coal backend. Install the
@@ -60,6 +72,9 @@ git clone https://github.com/blockresearchgroup/compas_model.git
 cd compas_model
 uv sync --frozen --group dev --group docs
 ```
+
+Add `--group all` to install Desktop and Grid together, plus Coal on Linux and
+macOS.
 
 Run the development checks and strict documentation build.
 

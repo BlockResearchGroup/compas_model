@@ -1,6 +1,10 @@
 version = 1
 revision = 3
 requires-python = ">=3.12"
+resolution-markers = [
+    "sys_platform == 'darwin' or sys_platform == 'linux'",
+    "sys_platform != 'darwin' and sys_platform != 'linux'",
+]
 
 [[package]]
 name = "annotated-types"
@@ -425,6 +429,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "compas-grid"
+version = "0.6.7"
+source = { git = "https://github.com/BRG-research/compas_grid.git?branch=checkpoint%2Fgrid-only#bfee84df76e2978ec0c2391e713c876405cf8b7b" }
+dependencies = [
+    { name = "compas" },
+    { name = "typing-extensions" },
+]
+
+[[package]]
 name = "compas-model"
 source = { editable = "." }
 dependencies = [
@@ -440,11 +453,18 @@ dependencies = [
 collision = [
     { name = "coal" },
 ]
+grid = [
+    { name = "compas-grid" },
+]
 viz = [
     { name = "compas-desktop" },
 ]
 
 [package.dev-dependencies]
+all = [
+    { name = "compas-model", extra = ["collision"], marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
+    { name = "compas-model", extra = ["grid", "viz"] },
+]
 dev = [
     { name = "bump-my-version" },
     { name = "invoke" },
@@ -481,15 +501,20 @@ requires-dist = [
     { name = "coal", marker = "extra == 'collision'", specifier = ">=3.0,<4.0" },
     { name = "compas", git = "https://github.com/compas-dev/compas.git?rev=initiative%2Fscene-viewer-prototype" },
     { name = "compas-desktop", marker = "extra == 'viz'", git = "https://github.com/compas-dev/compas_desktop.git?rev=d4ab3e8bf0f444390940094295f4ac87f04658b8" },
+    { name = "compas-grid", marker = "extra == 'grid'", git = "https://github.com/BRG-research/compas_grid.git?branch=checkpoint%2Fgrid-only" },
     { name = "compas-occt", git = "https://github.com/compas-dev/compas_occt.git?rev=8c2322da5fa4337a682bb86631496ec605885666" },
     { name = "jsonschema", specifier = ">=4.22,<5" },
     { name = "numpy", specifier = ">=1.26" },
     { name = "referencing", specifier = ">=0.28.4,<1" },
     { name = "shapely", specifier = ">=2.1" },
 ]
-provides-extras = ["viz", "collision"]
+provides-extras = ["viz", "collision", "grid"]
 
 [package.metadata.requires-dev]
+all = [
+    { name = "compas-model", extras = ["collision"], marker = "sys_platform == 'darwin' or sys_platform == 'linux'" },
+    { name = "compas-model", extras = ["grid", "viz"] },
+]
 dev = [
     { name = "bump-my-version", specifier = ">=1.2" },
     { name = "invoke", specifier = ">=2.2" },

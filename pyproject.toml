@@ -40,8 +40,13 @@ dependencies = [
 [project.optional-dependencies]
 viz = ["compas_desktop>=0.1.0,<0.2"]
 collision = ["coal >=3.0,<4.0"]
+grid = ["compas_grid>0.6.7"]
 
 [dependency-groups]
+all = [
+    "compas_model[grid,viz]",
+    "compas_model[collision]; sys_platform == 'darwin' or sys_platform == 'linux'",
+]
 dev = [
     "bump-my-version>=1.2",
     "invoke>=2.2",
@@ -82,6 +87,7 @@ Forum = "https://forum.compas-framework.org/"
 [tool.uv.sources]
 compas = { git = "https://github.com/compas-dev/compas.git", rev = "initiative/scene-viewer-prototype" }
 compas-desktop = { git = "https://github.com/compas-dev/compas_desktop.git", rev = "d4ab3e8bf0f444390940094295f4ac87f04658b8" }
+compas-grid = { git = "https://github.com/BRG-research/compas_grid.git", branch = "checkpoint/grid-only" }
 compas-occt = { git = "https://github.com/compas-dev/compas_occt.git", rev = "8c2322da5fa4337a682bb86631496ec605885666" }
 
 # ============================================================================

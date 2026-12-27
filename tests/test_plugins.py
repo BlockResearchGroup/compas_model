@@ -85,6 +85,8 @@ unexpected = sorted(
     for name in sys.modules
     if name == "compas_desktop"
     or name.startswith("compas_desktop.")
+    or name == "compas_grid"
+    or name.startswith("compas_grid.")
     or name == "PySide6"
     or name.startswith("PySide6.")
     or name == "OpenGL"
