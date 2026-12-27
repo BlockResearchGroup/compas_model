@@ -38,8 +38,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rectangular beam and plate definitions.
 * Added labelled 3D grids and persistent node, span, and face placements.
   Moving a grid mark invalidates affected geometry and computed contacts.
-* Added per-element JSON metadata and explicit validation against schemas
-  registered on shared element definitions.
+* Added per-element JSON attributes and explicit validation against schemas
+  stored on shared element definitions.
 * Added analytic shape and primitive representations for definitions and their
   placed instances, with Desktop drawing and bounding-volume queries.
 * Added a Getting Started tutorial and dedicated example pages for collision, contact, sectioning, and model viewing.

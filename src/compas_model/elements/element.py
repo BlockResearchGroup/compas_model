@@ -31,15 +31,15 @@ from compas_model.algorithms import mesh_mesh_contacts
 from compas_model.algorithms._coal import PreparedMeshCollision
 from compas_model.algorithms._coal import is_prepared_mesh_mesh_collision
 from compas_model.algorithms._coal import prepare_mesh_collision
+from compas_model.attributes import Attributes
+from compas_model.attributes import AttributeValue
+from compas_model.attributes import _copy_attributes
 from compas_model.geometry import is_geometry_empty
 from compas_model.geometry.element import CollisionGeometryStage
 from compas_model.geometry.element import ElementGeometry
 from compas_model.geometry.element import element_geometry_bounds
 from compas_model.interactions import Contact
 from compas_model.materials import Material
-from compas_model.metadata import Metadata
-from compas_model.metadata import MetadataValue
-from compas_model.metadata import _copy_metadata
 
 if TYPE_CHECKING:
     from compas_model.models import ElementNode
@@ -105,7 +105,7 @@ class Element(Data):
         The material of the element.
     name
         The name of the element.
-    metadata
+    attributes
         Authored JSON values stored with the element.
 
     """
@@ -122,19 +122,18 @@ class Element(Data):
             "name": self.name,
             "material": self._material,
         }
-        if self._metadata:
-            data["metadata"] = self.metadata
+        if self._attributes:
+            data["attributes"] = self.attributes
         return data
 
     @classmethod
     def __from_data__(cls, data: dict[str, Any]) -> Self:
-        if "metadata" not in data:
+        if "attributes" not in data:
             return super().__from_data__(data)
-        # Existing element subclasses may have explicit constructors without a metadata argument.
         data = dict(data)
-        metadata = data.pop("metadata")
+        attributes = data.pop("attributes")
         element = super().__from_data__(data)
-        element.metadata = metadata
+        element.attributes = attributes
         return element
 
     def __init__(
@@ -145,7 +144,7 @@ class Element(Data):
         material: Optional[Material] = None,
         name: Optional[str] = None,
         *,
-        metadata: Mapping[str, MetadataValue] | None = None,
+        attributes: Mapping[str, AttributeValue] | None = None,
         **kwargs: Any,
     ) -> None:
         super().__init__(name=name)
@@ -157,7 +156,7 @@ class Element(Data):
         self._transformation = transformation
         self._geometry = geometry
         self._features = list(features or [])
-        self._metadata = {} if metadata is None else _copy_metadata(metadata)
+        self._attributes = {} if attributes is None else _copy_attributes(attributes)
         self._material = None
         if material:
             self.material = material
@@ -282,17 +281,17 @@ class Element(Data):
         return Frame.from_transformation(self.modeltransformation)
 
     @property
-    def metadata(self) -> Metadata:
-        """Return a detached copy of the metadata. Assign a mapping to replace it."""
-        return deepcopy(self._metadata)
+    def attributes(self) -> Attributes:
+        """Return a detached copy of the attributes. Assign a mapping to replace them."""
+        return deepcopy(self._attributes)
 
-    @metadata.setter
-    def metadata(self, values: Mapping[str, MetadataValue]) -> None:
-        self._metadata = _copy_metadata(values)
+    @attributes.setter
+    def attributes(self, values: Mapping[str, AttributeValue] | None) -> None:
+        self._attributes = {} if values is None else _copy_attributes(values)
 
-    def update_metadata(self, values: Mapping[str, MetadataValue]) -> None:
-        """Merge top-level metadata fields into the element's authored data."""
-        self._metadata.update(_copy_metadata(values))
+    def update_attributes(self, values: Mapping[str, AttributeValue]) -> None:
+        """Merge top-level fields into the element's attributes."""
+        self._attributes.update(_copy_attributes(values))
 
     @property
     def material(self) -> Union[Material, None]:

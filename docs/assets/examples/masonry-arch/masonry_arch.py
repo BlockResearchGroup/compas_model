@@ -60,7 +60,8 @@ class VoussoirDefinition(ElementDefinition):
         self._angle = angle
 
     @property
-    def __data__(self) -> dict[str, float]:
+    def parameters(self) -> dict[str, float]:
+        """Return the dimensions and angle of the block."""
         return {
             "inner_radius": self._inner_radius,
             "thickness": self._thickness,

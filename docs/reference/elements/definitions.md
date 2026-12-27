@@ -11,6 +11,11 @@ its instances and their modifier dependants. Use the returned definition or
 `model.definition_by_guid(guid)` to read the updated parameters.
 Compute contacts again after editing geometry that contributed to them.
 
+Use `definition.attribute_schema` to declare the attributes expected on each
+instance. The definition serializes its schema alongside its geometry
+parameters. For a custom definition, implement `parameters` to return the
+keyword arguments used to reconstruct its geometry.
+
 ## Geometry representations
 
 Choose a representation when constructing a beam or plate definition.

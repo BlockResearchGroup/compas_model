@@ -1,5 +1,6 @@
 """Parametric rectangular beams and plates."""
 
+from collections.abc import Mapping
 from math import isfinite
 from typing import Literal
 
@@ -10,6 +11,7 @@ from compas.geometry import Frame
 from compas.geometry import Line
 from compas.geometry import Polygon
 from compas.plugins import PluginNotInstalledError
+from compas_model.attributes import AttributeValue
 
 from .definition import ElementDefinition
 
@@ -52,20 +54,31 @@ class BeamDefinition(ElementDefinition):
         ``"primitive"`` generates its longitudinal centerline.
     name
         Human-readable definition name.
+    attribute_schema
+        Optional JSON Schema Draft 2020-12 for instance attributes.
 
     """
 
-    def __init__(self, length: float, width: float, height: float, *, representation: Representation = "mesh", name: str | None = None) -> None:
+    def __init__(
+        self,
+        length: float,
+        width: float,
+        height: float,
+        *,
+        representation: Representation = "mesh",
+        name: str | None = None,
+        attribute_schema: Mapping[str, AttributeValue] | None = None,
+    ) -> None:
         _validate((length, width, height), representation)
-        super().__init__(name=name)
+        super().__init__(name=name, attribute_schema=attribute_schema)
         self._length = length
         self._width = width
         self._height = height
         self._representation: Representation = representation
 
     @property
-    def __data__(self) -> dict[str, float | Representation]:
-        """Definition parameters, independent of geometry and placement."""
+    def parameters(self) -> dict[str, float | Representation]:
+        """Return the dimensions and representation of the beam."""
         return {"length": self.length, "width": self.width, "height": self.height, "representation": self.representation}
 
     @property
@@ -112,20 +125,31 @@ class PlateDefinition(ElementDefinition):
         ``"primitive"`` generates its rectangular midsurface.
     name
         Human-readable definition name.
+    attribute_schema
+        Optional JSON Schema Draft 2020-12 for instance attributes.
 
     """
 
-    def __init__(self, length: float, width: float, thickness: float, *, representation: Representation = "mesh", name: str | None = None) -> None:
+    def __init__(
+        self,
+        length: float,
+        width: float,
+        thickness: float,
+        *,
+        representation: Representation = "mesh",
+        name: str | None = None,
+        attribute_schema: Mapping[str, AttributeValue] | None = None,
+    ) -> None:
         _validate((length, width, thickness), representation)
-        super().__init__(name=name)
+        super().__init__(name=name, attribute_schema=attribute_schema)
         self._length = length
         self._width = width
         self._thickness = thickness
         self._representation: Representation = representation
 
     @property
-    def __data__(self) -> dict[str, float | Representation]:
-        """Definition parameters, independent of geometry and placement."""
+    def parameters(self) -> dict[str, float | Representation]:
+        """Return the dimensions and representation of the plate."""
         return {"length": self.length, "width": self.width, "thickness": self.thickness, "representation": self.representation}
 
     @property
