@@ -34,10 +34,10 @@ from compas_model.models import Model
 model = Model()
 axis = model.add_instance(model.add_definition(BeamDefinition(4, 0.2, 0.4, representation="primitive")))
 slab = model.add_instance(model.add_definition(PlateDefinition(4, 3, 0.2, representation="shape")))
-print(axis.final_geometry.length, slab.final_geometry.volume)
+print(axis.finalgeometry.length, slab.finalgeometry.volume)
 ```
 
-The instance's `final_geometry` retains the chosen COMPAS type. Desktop draws
+The instance's `finalgeometry` retains the chosen COMPAS type. Desktop draws
 the placed geometry. Shape placements support rotation and translation.
 Fast collision checks involving a primitive or shape use its bounds.
 Choose a Mesh or BRep representation for precise

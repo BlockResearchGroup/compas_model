@@ -32,7 +32,7 @@ for edge in contact_edges:
     region_counts[str(b.guid)] += len(regions)
 
 for block in blocks:
-    geometry = cast(Any, block.final_geometry)
+    geometry = cast(Any, block.finalgeometry)
     x, y, _ = geometry.centroid
     quadrant = ("North" if y >= 0 else "South") + (" East" if x >= 0 else " West")
     collections[quadrant].add_element(block)

@@ -28,7 +28,7 @@ def test_brep_difference_modifier_rejects_mesh_target_before_evaluating_source()
     modifier = BrepDifferenceModifier()
 
     with pytest.raises(TypeError, match="target geometry should be a BRep"):
-        modifier.apply(source, target.final_geometry)
+        modifier.apply(source, target.finalgeometry)
 
 
 def test_brep_difference_modifier_rejects_mesh_source(require_brep):
@@ -37,7 +37,7 @@ def test_brep_difference_modifier_rejects_mesh_source(require_brep):
     target = model.add_element(BrepElement(Box().to_brep()))
 
     with pytest.raises(TypeError, match="source geometry should be a BRep"):
-        BrepDifferenceModifier().apply(source, target.final_geometry)
+        BrepDifferenceModifier().apply(source, target.finalgeometry)
 
 
 @pytest.mark.parametrize(
@@ -56,7 +56,7 @@ def test_brep_difference_modifier_boundary_cases(tool, expected_volume, require_
     target = model.add_element(BrepElement(Box(2, 2, 2).to_brep()))
     model.add_modifier(source, target, BrepDifferenceModifier())
 
-    assert target.final_geometry.volume == pytest.approx(expected_volume, abs=1e-6)
+    assert target.finalgeometry.volume == pytest.approx(expected_volume, abs=1e-6)
 
 
 def test_empty_brep_difference_result_is_a_valid_terminal_geometry(require_brep):
@@ -84,9 +84,9 @@ def test_empty_brep_difference_source_is_a_noop(require_brep):
     source = model.add_element(BrepElement(empty))
     target = model.add_element(BrepElement(Box(2).to_brep()))
 
-    result = BrepDifferenceModifier().apply(source, target.final_geometry)
+    result = BrepDifferenceModifier().apply(source, target.finalgeometry)
 
-    assert result.volume == pytest.approx(target.final_geometry.volume)
+    assert result.volume == pytest.approx(target.finalgeometry.volume)
 
 
 def test_brep_difference_modifier_roundtrips_with_model(require_brep):
@@ -103,7 +103,7 @@ def test_brep_difference_modifier_roundtrips_with_model(require_brep):
 
     assert str(restored_record.guid) == str(record.guid)
     assert isinstance(restored_record.modifier, BrepDifferenceModifier)
-    assert restored_target.final_geometry.volume == pytest.approx(7.25, abs=1e-6)
+    assert restored_target.finalgeometry.volume == pytest.approx(7.25, abs=1e-6)
 
 
 def test_brep_difference_modifier_propagates_backend_failure(monkeypatch, require_brep):
@@ -117,4 +117,4 @@ def test_brep_difference_modifier_propagates_backend_failure(monkeypatch, requir
     monkeypatch.setattr(Brep, "from_boolean_difference", classmethod(fail))
 
     with pytest.raises(RuntimeError, match="boolean failure"):
-        BrepDifferenceModifier().apply(source, target.final_geometry)
+        BrepDifferenceModifier().apply(source, target.finalgeometry)

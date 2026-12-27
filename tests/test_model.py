@@ -204,48 +204,48 @@ def test_geometry_evaluation_stages_are_distinct_and_cached():
     )
     model.add_modifier(source, target, TranslationModifier([0, 0, 3]))
 
-    assert target.base_geometry.centroid == pytest.approx([0, 0, 0])
-    assert target.local_geometry.centroid == pytest.approx([1, 0, 0])
-    assert target.model_geometry.centroid == pytest.approx([1, 2, 0])
-    assert target.final_geometry.centroid == pytest.approx([1, 2, 3])
-    assert len({id(target.base_geometry), id(target.local_geometry), id(target.model_geometry), id(target.final_geometry)}) == 4
+    assert target.basegeometry.centroid == pytest.approx([0, 0, 0])
+    assert target.localgeometry.centroid == pytest.approx([1, 0, 0])
+    assert target.modelgeometry.centroid == pytest.approx([1, 2, 0])
+    assert target.finalgeometry.centroid == pytest.approx([1, 2, 3])
+    assert len({id(target.basegeometry), id(target.localgeometry), id(target.modelgeometry), id(target.finalgeometry)}) == 4
 
 
 def test_geometry_stage_invalidation_preserves_earlier_caches():
     model = Model()
     source = model.add_element(MeshElement(Box().to_polygonal_surface().to_mesh()))
     target = model.add_element(MeshElement(Box().to_polygonal_surface().to_mesh()))
-    base = target.base_geometry
-    local = target.local_geometry
-    model_geometry = target.model_geometry
-    final = target.final_geometry
+    base = target.basegeometry
+    local = target.localgeometry
+    modelgeometry = target.modelgeometry
+    final = target.finalgeometry
 
     record = model.add_modifier(source, target, TestModifier())
 
-    assert target.base_geometry is base
-    assert target.local_geometry is local
-    assert target.model_geometry is model_geometry
-    assert target._final_geometry is None
-    assert target.final_geometry is not final
+    assert target.basegeometry is base
+    assert target.localgeometry is local
+    assert target.modelgeometry is modelgeometry
+    assert target._finalgeometry is None
+    assert target.finalgeometry is not final
 
-    final = target.final_geometry
+    final = target.finalgeometry
     target.transform(Translation.from_vector([1, 0, 0]))
 
-    assert target.base_geometry is base
-    assert target.local_geometry is local
-    assert target._model_geometry is None
-    assert target._final_geometry is None
-    assert target.final_geometry is not final
+    assert target.basegeometry is base
+    assert target.localgeometry is local
+    assert target._modelgeometry is None
+    assert target._finalgeometry is None
+    assert target.finalgeometry is not final
 
     model.remove_interaction_record(record)
-    model_geometry = target.model_geometry
+    modelgeometry = target.modelgeometry
     target.add_feature(TranslationFeature([0, 1, 0]))
 
-    assert target.base_geometry is base
-    assert target._local_geometry is None
-    assert target._model_geometry is None
-    assert target._final_geometry is None
-    assert target.model_geometry is not model_geometry
+    assert target.basegeometry is base
+    assert target._localgeometry is None
+    assert target._modelgeometry is None
+    assert target._finalgeometry is None
+    assert target.modelgeometry is not modelgeometry
 
 
 def test_features_precede_ordered_modifiers_and_reordering_invalidates_geometry():
@@ -256,13 +256,13 @@ def test_features_precede_ordered_modifiers_and_reordering_invalidates_geometry(
     first = model.add_modifier(source, target, RecordingModifier(name="first"))
     second = model.add_modifier(source, target, RecordingModifier(name="second"))
 
-    target.final_geometry
+    target.finalgeometry
     assert EVALUATION_LOG == ["feature", "first", "second"]
 
     revision = target.geometry_revision
     EVALUATION_LOG.clear()
     model.reorder_modifier_records(target, [second, first])
-    target.final_geometry
+    target.finalgeometry
 
     assert target.geometry_revision == revision + 1
     assert EVALUATION_LOG == ["second", "first"]
@@ -275,15 +275,15 @@ def test_modifier_reordering_preserves_independent_target_caches():
     target = model.add_element(MeshElement(Box().to_polygonal_surface().to_mesh()))
     first = model.add_modifier(source, target, TestModifier())
     second = model.add_modifier(source, target, TestModifier())
-    local_geometry = target.local_geometry
+    localgeometry = target.localgeometry
     model_transformation = target.modeltransformation
-    target.final_geometry
+    target.finalgeometry
 
     model.reorder_modifier_records(target, [second, first])
 
-    assert target.local_geometry is local_geometry
+    assert target.localgeometry is localgeometry
     assert target.modeltransformation is model_transformation
-    assert target._final_geometry is None
+    assert target._finalgeometry is None
 
 
 def test_replacing_modifier_invalidates_only_final_dependent_geometry():
@@ -291,22 +291,22 @@ def test_replacing_modifier_invalidates_only_final_dependent_geometry():
     source, target, downstream, unrelated = model.add_elements([MeshElement(Box().to_polygonal_surface().to_mesh()) for _ in range(4)])
     record = model.add_modifier(source, target, TestModifier(name="original"))
     model.add_modifier(target, downstream, TestModifier())
-    local_geometry = target.local_geometry
+    localgeometry = target.localgeometry
     model_transformation = target.modeltransformation
-    target.final_geometry
-    downstream.final_geometry
-    unrelated.final_geometry
+    target.finalgeometry
+    downstream.finalgeometry
+    unrelated.finalgeometry
     revisions = {element: element.geometry_revision for element in model.elements()}
     replacement = TestModifier(name="replacement")
 
     model.replace_modifier(record, replacement)
 
     assert record.modifier is replacement
-    assert target.local_geometry is local_geometry
+    assert target.localgeometry is localgeometry
     assert target.modeltransformation is model_transformation
-    assert target._final_geometry is None
-    assert downstream._final_geometry is None
-    assert unrelated._final_geometry is not None
+    assert target._finalgeometry is None
+    assert downstream._finalgeometry is None
+    assert unrelated._finalgeometry is not None
     assert source.geometry_revision == revisions[source]
     assert target.geometry_revision == revisions[target] + 1
     assert downstream.geometry_revision == revisions[downstream] + 1
@@ -369,7 +369,7 @@ def test_modifier_should_preserve_target_representation():
     model.add_modifier(source, target, InvalidModifier())
 
     with pytest.raises(TypeError, match="should return a Mesh"):
-        target.final_geometry
+        target.finalgeometry
 
 
 def test_element_invalidation_is_local_and_follows_modifier_direction():
@@ -391,15 +391,15 @@ def test_source_change_preserves_independent_downstream_caches():
     model = Model()
     source, target = model.add_elements([MeshElement(Box().to_polygonal_surface().to_mesh()), MeshElement(Box().to_polygonal_surface().to_mesh())])
     model.add_modifier(source, target, TestModifier())
-    target_local_geometry = target.local_geometry
+    target_local_geometry = target.localgeometry
     target_model_transformation = target.modeltransformation
-    target.final_geometry
+    target.finalgeometry
 
     source.geometry = Box(2, 2, 2).to_polygonal_surface().to_mesh()
 
-    assert target.local_geometry is target_local_geometry
+    assert target.localgeometry is target_local_geometry
     assert target.modeltransformation is target_model_transformation
-    assert target._final_geometry is None
+    assert target._finalgeometry is None
 
 
 def test_contact_records_do_not_invalidate_element_geometry():
@@ -533,14 +533,14 @@ def test_reparent_element_updates_subtree_placement_and_modifier_dependants():
     unrelated = model.add_element(MeshElement(Box().to_polygonal_surface().to_mesh()))
     model.add_modifier(child, downstream, TestModifier())
     assert child.point == [1, 0, 0]
-    child_local_geometry = child.local_geometry
+    child_local_geometry = child.localgeometry
     revisions = {element: element.geometry_revision for element in model.elements()}
 
     model.reparent_element(child, second)
 
     assert child.parent is second
     assert child.point == [5, 0, 0]
-    assert child.local_geometry is child_local_geometry
+    assert child.localgeometry is child_local_geometry
     assert child.geometry_revision == revisions[child] + 1
     assert grandchild.geometry_revision == revisions[grandchild] + 1
     assert downstream.geometry_revision == revisions[downstream] + 1

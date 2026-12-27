@@ -30,7 +30,7 @@ if "--no-viewer" not in sys.argv:
     objects = []
     for block in blocks:
         color = BLUE if block.graphnode in connected_nodes else GREY
-        objects.append((block.final_geometry, block.name, color, 0.28))
+        objects.append((block.finalgeometry, block.name, color, 0.28))
     objects.extend((contact, f"Contact {index}", RED, 1.0) for index, contact in enumerate(contacts, start=1))
 
     labels = [

@@ -48,8 +48,8 @@ if "--no-viewer" not in sys.argv:
     for label, y, tolerance, element_a, element_b, contacts, color in rows:
         objects.extend(
             [
-                (element_a.final_geometry, f"{label}: A", BLUE, 0.35),
-                (element_b.final_geometry, f"{label}: B", color, 0.35),
+                (element_a.finalgeometry, f"{label}: A", BLUE, 0.35),
+                (element_b.finalgeometry, f"{label}: B", color, 0.35),
             ]
         )
         objects.extend((contact, f"{label}: contact", RED, 1.0) for contact in contacts)

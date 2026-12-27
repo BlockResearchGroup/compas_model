@@ -223,8 +223,11 @@ The model stores the results as contact records. Each contact exposes a COMPAS
 
 ## Compare geometry stages
 
-Geometry evaluation starts with the element's base geometry, applies local
-features, places it in model coordinates, then applies interaction modifiers.
+Elements expose four geometry properties. Evaluation starts with
+`basegeometry`, applies features to produce `localgeometry`, and places the
+result in model coordinates as `modelgeometry`. Applying interaction modifiers
+produces `finalgeometry`.
+
 Collision and contact queries accept two stages in model coordinates.
 
 | `geometry_stage` | Geometry used for the query |

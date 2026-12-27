@@ -6,13 +6,13 @@ same element have an explicit zero-based evaluation order.
 
 Final element geometry is evaluated in four stages:
 
-1. `base_geometry` is generated from the stored geometry or parametric element
+1. `basegeometry` is generated from the stored geometry or parametric element
    definition in element-local coordinates;
-2. `local_geometry` copies the base geometry and applies ordered features while
+2. `localgeometry` copies the base geometry and applies ordered features while
    remaining in element-local coordinates;
-3. `model_geometry` transforms local geometry through the element hierarchy
+3. `modelgeometry` transforms local geometry through the element hierarchy
    and model transformation without applying modifiers;
-4. `final_geometry` copies model geometry and applies directed modifiers in
+4. `finalgeometry` copies model geometry and applies directed modifiers in
    `ModifierRecord.order`.
 
 All four stages are cached independently. This makes it possible to inspect or
@@ -32,10 +32,10 @@ stable higher-level error.
 
 Invalidation follows the evaluation stages. Changing the stored geometry or
 parametric definition clears all four stages. Changing features preserves
-`base_geometry` and clears the following stages. Changing placement preserves
-base and local geometry while clearing `model_geometry`, `final_geometry`, and
+`basegeometry` and clears the following stages. Changing placement preserves
+base and local geometry while clearing `modelgeometry`, `finalgeometry`, and
 the model transformation for the element and its hierarchy descendants.
-Adding, removing, or reordering a modifier clears only `final_geometry` for the
+Adding, removing, or reordering a modifier clears only `finalgeometry` for the
 target and downstream modifier targets. All affected elements still receive a
 new runtime geometry revision so viewer and collision caches cannot retain
 stale results. `ModifierRecord.modifier` is read-only for this reason. Custom

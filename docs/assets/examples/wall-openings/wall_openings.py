@@ -40,8 +40,8 @@ for index, x in enumerate((-2.5, 0.0, 2.5), start=1):
 # Geometry stages
 # =============================================================================
 
-before = cast(Brep, wall.model_geometry)
-after = cast(Brep, wall.final_geometry)
+before = cast(Brep, wall.modelgeometry)
+after = cast(Brep, wall.finalgeometry)
 print(f"Wall volume before cutting: {before.volume:.3f} m³")
 print(f"Wall volume after cutting: {after.volume:.3f} m³")
 

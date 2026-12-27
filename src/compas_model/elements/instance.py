@@ -70,12 +70,12 @@ class ElementInstance(_GeometryElement):
     @property
     def geometry(self) -> ElementGeometry:
         """Source geometry in instance coordinates, before local features."""
-        return self.base_geometry
+        return self.basegeometry
 
     @geometry.setter
     def geometry(self, geometry: ElementGeometry) -> None:
         raise AttributeError("Use Model.update_definition to edit shared geometry or add a feature to edit this instance.")
 
-    def compute_base_geometry(self) -> ElementGeometry:
+    def compute_basegeometry(self) -> ElementGeometry:
         """Generate the instance's source geometry from its definition."""
         return self.definition.create_geometry()

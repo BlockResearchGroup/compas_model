@@ -130,7 +130,7 @@ def test_attributes_edits_preserve_geometry_revisions_and_contacts():
     model.compute_contacts()
     (contact,) = model.contact_records_between(a, b)
     revision = a.geometry_revision
-    geometry = a.final_geometry
+    geometry = a.finalgeometry
     bvh = model.bvh
 
     a.update_attributes({"part_mark": "P-01A"})
@@ -139,7 +139,7 @@ def test_attributes_edits_preserve_geometry_revisions_and_contacts():
 
     assert issue.element_guid == str(b.guid)
     assert a.geometry_revision == revision
-    assert a.final_geometry is geometry
+    assert a.finalgeometry is geometry
     assert model.bvh is bvh
     assert model.contact_records_between(a, b) == [contact]
 

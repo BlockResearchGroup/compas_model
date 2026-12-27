@@ -116,7 +116,7 @@ def _element_positions(element: Element, show_faces: bool) -> Channels:
     entry = _CHANNELS.get(element)
     if entry is not None and entry[:2] == (version, show_faces):
         return entry[2]
-    geometry = element.final_geometry if getattr(element, "model", None) is not None else element.local_geometry
+    geometry = element.finalgeometry if getattr(element, "model", None) is not None else element.localgeometry
     channels = _positions(geometry, show_faces)
     _CHANNELS[element] = (version, show_faces, channels)
     return channels

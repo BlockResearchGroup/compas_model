@@ -49,7 +49,7 @@ class BrepDifferenceModifier(Modifier):
         if not isinstance(target_geometry, Brep):
             raise TypeError("BrepDifferenceModifier target geometry should be a BRep.")
 
-        source_geometry = source.final_geometry
+        source_geometry = source.finalgeometry
         if not isinstance(source_geometry, Brep):
             raise TypeError("BrepDifferenceModifier source geometry should be a BRep.")
         if is_geometry_empty(target_geometry) or is_geometry_empty(source_geometry):

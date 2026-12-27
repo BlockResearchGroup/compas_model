@@ -45,7 +45,7 @@ def test_instances_share_source_definition_and_update_independently(monkeypatch)
 
     assert left.guid != right.guid
     assert left.definition is right.definition is beam
-    assert left.base_geometry is not right.base_geometry
+    assert left.basegeometry is not right.basegeometry
     assert list(model.instances_of(beam.guid)) == [left, right]
     assert list(left.point) == pytest.approx([12, 0, 1])
     assert list(right.point) == pytest.approx([12, 3, 0])
@@ -103,7 +103,7 @@ def test_definition_mutations_keep_references_and_geometry_consistent():
     with pytest.raises(ValueError, match="already belongs"):
         model.add_definition(beam)
     model.add_element(instance)
-    geometry = instance.final_geometry
+    geometry = instance.finalgeometry
     with pytest.raises(ValueError, match="before removing"):
         model.remove_definition(beam.guid)
     with pytest.raises(TypeError, match="Unknown definition parameters"):
@@ -111,12 +111,12 @@ def test_definition_mutations_keep_references_and_geometry_consistent():
     with pytest.raises(ValueError, match="finite and positive"):
         model.update_definition(beam.guid, length=0)
     assert instance.definition is beam
-    assert instance.final_geometry is geometry
+    assert instance.finalgeometry is geometry
 
     model.remove_element(instance)
     model.remove_definition(beam.guid)
     with pytest.raises(ValueError, match="Add the instance"):
-        _ = instance.base_geometry
+        _ = instance.basegeometry
     other = Model()
     other.add_definition(beam)
     other.update_definition(beam.guid, length=6)
@@ -133,12 +133,12 @@ def test_brep_definition_update_invalidates_instance_specific_opening(require_br
     cutter = model.add_instance(plate, name="Tool", transformation=Translation.from_vector([1.5, 0, -1]))
     model.add_modifier(cutter, cut_beam, BrepDifferenceModifier())
 
-    assert cut_beam.final_geometry.volume == pytest.approx(3.8)
-    assert plain_beam.final_geometry.volume == pytest.approx(4.0)
-    uncut_geometry = plain_beam.final_geometry
+    assert cut_beam.finalgeometry.volume == pytest.approx(3.8)
+    assert plain_beam.finalgeometry.volume == pytest.approx(4.0)
+    uncut_geometry = plain_beam.finalgeometry
     model.update_definition(plate.guid, width=0.6)
-    assert cut_beam.final_geometry.volume == pytest.approx(3.7)
-    assert plain_beam.final_geometry is uncut_geometry
+    assert cut_beam.finalgeometry.volume == pytest.approx(3.7)
+    assert plain_beam.finalgeometry is uncut_geometry
 
 
 def test_brep_definitions_load_without_evaluating_the_backend(monkeypatch):
@@ -152,7 +152,7 @@ def test_brep_definitions_load_without_evaluating_the_backend(monkeypatch):
     restored = json_loads(json_dumps(model))
     instance = next(restored.elements())
     with pytest.raises(ImportError, match="Install compas_occt"):
-        _ = instance.base_geometry
+        _ = instance.basegeometry
 
 
 @pytest.mark.parametrize(
@@ -174,14 +174,14 @@ def test_analytic_representations_survive_placement_and_serialization(definition
     assert instance.definition.representation == definition.representation
     for stage in ("base", "local", "model", "final"):
         assert isinstance(instance.geometry_at(stage), geometry_type)
-    assert instance.final_geometry is not instance.base_geometry
+    assert instance.finalgeometry is not instance.basegeometry
     assert list(instance.point) == pytest.approx([local_center[0] + 10, *local_center[1:]])
     assert instance.aabb.dimensions == pytest.approx(bounds)
     assert sorted(instance.obb.dimensions) == pytest.approx(sorted(bounds))
 
     restored.update_definition(definition.guid, representation="mesh")
     assert instance.aabb.xsize == pytest.approx(4)
-    assert isinstance(instance.final_geometry, Mesh)
+    assert isinstance(instance.finalgeometry, Mesh)
 
 
 def test_analytic_collision_candidates_and_operation_limits():
@@ -200,4 +200,4 @@ def test_analytic_collision_candidates_and_operation_limits():
         model.section(Frame.worldXY(), elements=[slab])
     slab.transform(Scale.from_factors([2, 1, 1]))
     with pytest.raises(ValueError, match="rigid transformation"):
-        _ = slab.final_geometry
+        _ = slab.finalgeometry

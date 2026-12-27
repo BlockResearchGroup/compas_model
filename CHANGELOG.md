@@ -96,7 +96,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Changed model serialization to store normalized GUID-based hierarchy relationships and rebuild standard COMPAS `Tree` and `Graph` runtime indexes.
 * Enforced exclusive element ownership and same-model hierarchy parents, added managed subtree reparenting, and made element removal leaf-only.
 * Defined empty modifier results as valid evaluated geometry and excluded empty elements from bounds-based spatial queries and rendering.
-* Split element evaluation into independently cached `base_geometry`, `local_geometry`, `model_geometry`, and `final_geometry` stages.
+* Split element evaluation into independently cached `basegeometry`, `localgeometry`, `modelgeometry`, and `finalgeometry` stages.
 * Added stage-aware collision queries and independent model/final BVH and prepared-mesh caches for pre-modifier discovery and final-state validation.
 * Updated element geometry, collision, contact, and sectioning workflows to
   materialize shapes through `to_polygonal_surface(...)` and BReps through

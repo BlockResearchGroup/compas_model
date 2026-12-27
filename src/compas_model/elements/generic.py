@@ -36,17 +36,17 @@ class _GeometryElement(Element):
     @property
     def is_empty(self) -> bool:
         """Whether the evaluated geometry has no vertices or topology."""
-        return is_geometry_empty(self.final_geometry)
+        return is_geometry_empty(self.finalgeometry)
 
     def compute_aabb(self, inflate: float = 1.0) -> Box:
-        geometry = self.final_geometry
+        geometry = self.finalgeometry
         if self.is_empty:
             kind = "mesh" if isinstance(geometry, Mesh) else "polygon" if isinstance(geometry, Polygon) else "BRep"
             raise ValueError(f"An empty {kind} element has no axis-aligned bounding box.")
         return _inflated(element_geometry_bounds(geometry), inflate)
 
     def compute_obb(self, inflate: float = 1.0) -> Box:
-        geometry = self.final_geometry
+        geometry = self.finalgeometry
         if self.is_empty:
             kind = "mesh" if isinstance(geometry, Mesh) else "polygon" if isinstance(geometry, Polygon) else "BRep"
             raise ValueError(f"An empty {kind} element has no oriented bounding box.")
@@ -55,11 +55,11 @@ class _GeometryElement(Element):
     def compute_collision_mesh(self, inflate: float = 1.0) -> Mesh:
         if inflate != 1.0:
             raise NotImplementedError("Inflated collision meshes are not supported; inflate the broad-phase bounds instead.")
-        geometry = self.final_geometry
+        geometry = self.finalgeometry
         return geometry.copy() if isinstance(geometry, Mesh) else self.compute_surface_mesh()
 
     def compute_point(self) -> Point:
-        geometry = self.final_geometry
+        geometry = self.finalgeometry
         if isinstance(geometry, Mesh):
             x, y, z = geometry.centroid
             return Point(x, y, z)
@@ -70,7 +70,7 @@ class _GeometryElement(Element):
         return geometry.centroid.copy()
 
     def compute_surface_mesh(self, meshsize_min: Optional[float] = None, meshsize_max: Optional[float] = None) -> Mesh:
-        geometry = self.final_geometry
+        geometry = self.finalgeometry
         if isinstance(geometry, Mesh):
             return geometry.copy()
         if isinstance(geometry, Shape):
@@ -125,7 +125,7 @@ class MeshElement(_GeometryElement):
             raise TypeError("MeshElement geometry should be a Mesh.")
         super().__init__(geometry=geometry, transformation=transformation, features=features, material=material, name=name, attributes=attributes)
 
-    def compute_base_geometry(self) -> Mesh:
+    def compute_basegeometry(self) -> Mesh:
         geometry = self.geometry
         if not isinstance(geometry, Mesh):
             raise TypeError("MeshElement geometry should be a Mesh.")
@@ -175,7 +175,7 @@ class BrepElement(_GeometryElement):
             raise TypeError("BrepElement geometry should be a Brep.")
         super().__init__(geometry=geometry, transformation=transformation, features=features, material=material, name=name, attributes=attributes)
 
-    def compute_base_geometry(self) -> Brep:
+    def compute_basegeometry(self) -> Brep:
         geometry = self.geometry
         if not isinstance(geometry, Brep):
             raise TypeError("BrepElement geometry should be a Brep.")
@@ -235,6 +235,6 @@ class PrimitiveElement(MeshElement):
             attributes=attributes,
         )
 
-    def compute_base_geometry(self) -> Mesh:
+    def compute_basegeometry(self) -> Mesh:
         self._geometry = self.primitive.to_polygonal_surface().to_mesh()
-        return super().compute_base_geometry()
+        return super().compute_basegeometry()

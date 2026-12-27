@@ -161,10 +161,10 @@ class Element(Data):
         if material:
             self.material = material
 
-        self._base_geometry = None
-        self._local_geometry = None
-        self._model_geometry = None
-        self._final_geometry = None
+        self._basegeometry = None
+        self._localgeometry = None
+        self._modelgeometry = None
+        self._finalgeometry = None
         self._modeltransformation = None
 
         self._point = None
@@ -216,14 +216,14 @@ class Element(Data):
         else:
             self._prepared_collisions.pop("final", None)
         if base:
-            self._base_geometry = None
+            self._basegeometry = None
             local = True
         if local:
-            self._local_geometry = None
+            self._localgeometry = None
             model = True
         if model:
-            self._model_geometry = None
-        self._final_geometry = None
+            self._modelgeometry = None
+        self._finalgeometry = None
         if transformation:
             self._modeltransformation = None
         self._point = None
@@ -339,18 +339,18 @@ class Element(Data):
     # ==========================================================================
 
     @property
-    def base_geometry(self) -> ElementGeometry:
+    def basegeometry(self) -> ElementGeometry:
         """Geometry generated from the element definition."""
-        if self._base_geometry is None:
-            self._base_geometry = self.compute_base_geometry()
-        return self._base_geometry
+        if self._basegeometry is None:
+            self._basegeometry = self.compute_basegeometry()
+        return self._basegeometry
 
     @property
-    def local_geometry(self) -> ElementGeometry:
+    def localgeometry(self) -> ElementGeometry:
         """Feature-evaluated geometry in element coordinates."""
-        if self._local_geometry is None:
-            self._local_geometry = self.compute_local_geometry()
-        return self._local_geometry
+        if self._localgeometry is None:
+            self._localgeometry = self.compute_localgeometry()
+        return self._localgeometry
 
     @property
     def modeltransformation(self) -> Transformation:
@@ -359,18 +359,18 @@ class Element(Data):
         return self._modeltransformation
 
     @property
-    def model_geometry(self) -> ElementGeometry:
+    def modelgeometry(self) -> ElementGeometry:
         """Local geometry transformed into model coordinates."""
-        if self._model_geometry is None:
-            self._model_geometry = self.compute_model_geometry()
-        return self._model_geometry
+        if self._modelgeometry is None:
+            self._modelgeometry = self.compute_modelgeometry()
+        return self._modelgeometry
 
     @property
-    def final_geometry(self) -> ElementGeometry:
+    def finalgeometry(self) -> ElementGeometry:
         """Model geometry after applying ordered modifiers."""
-        if self._final_geometry is None:
-            self._final_geometry = self.compute_final_geometry()
-        return self._final_geometry
+        if self._finalgeometry is None:
+            self._finalgeometry = self.compute_finalgeometry()
+        return self._finalgeometry
 
     def geometry_at(self, stage: GeometryStage) -> ElementGeometry:
         """Return a cached geometry evaluation stage.
@@ -387,13 +387,13 @@ class Element(Data):
 
         """
         if stage == "base":
-            return self.base_geometry
+            return self.basegeometry
         if stage == "local":
-            return self.local_geometry
+            return self.localgeometry
         if stage == "model":
-            return self.model_geometry
+            return self.modelgeometry
         if stage == "final":
-            return self.final_geometry
+            return self.finalgeometry
         raise ValueError(f"Unsupported geometry stage: {stage!r}.")
 
     @property
@@ -450,7 +450,7 @@ class Element(Data):
     # Abstract methods
     # ==========================================================================
 
-    def compute_base_geometry(self) -> ElementGeometry:
+    def compute_basegeometry(self) -> ElementGeometry:
         """Compute geometry directly from the element definition.
 
         Returns
@@ -461,7 +461,7 @@ class Element(Data):
         """
         raise NotImplementedError
 
-    def compute_local_geometry(self) -> ElementGeometry:
+    def compute_localgeometry(self) -> ElementGeometry:
         """Compute feature-evaluated geometry in element coordinates.
 
         Returns
@@ -476,7 +476,7 @@ class Element(Data):
             to a primitive or shape.
 
         """
-        geometry = self.base_geometry.copy()
+        geometry = self.basegeometry.copy()
         for feature in self.features:
             if not isinstance(geometry, (Mesh, Brep)):
                 raise TypeError("Element features require a Mesh or BRep representation.")
@@ -516,7 +516,7 @@ class Element(Data):
             return reduce(mul, stack[::-1])
         return Transformation()
 
-    def compute_model_geometry(self) -> ElementGeometry:
+    def compute_modelgeometry(self) -> ElementGeometry:
         """Compute unmodified geometry in model coordinates.
 
         Returns
@@ -530,13 +530,13 @@ class Element(Data):
             If the placement of an analytic shape includes a non-rigid transformation.
 
         """
-        geometry = self.local_geometry
+        geometry = self.localgeometry
         transformation = self.modeltransformation
         if isinstance(geometry, Shape) and Transformation.from_frame(Frame.from_transformation(transformation)) != transformation:
             raise ValueError("Shape placement requires a rigid transformation.")
         return geometry.transformed(transformation)
 
-    def compute_final_geometry(self) -> ElementGeometry:
+    def compute_finalgeometry(self) -> ElementGeometry:
         """Compute final model geometry after applying ordered modifiers.
 
         Returns
@@ -556,21 +556,21 @@ class Element(Data):
         evaluation stages remain independently available.
 
         """
-        final_geometry = self.model_geometry.copy()
+        finalgeometry = self.modelgeometry.copy()
 
         for record in self.model.modifier_records_for(self):
-            if is_geometry_empty(final_geometry):
+            if is_geometry_empty(finalgeometry):
                 break
-            if not isinstance(final_geometry, (Mesh, Brep)):
+            if not isinstance(finalgeometry, (Mesh, Brep)):
                 raise TypeError("Element modifiers require a Mesh or BRep target representation.")
             source = self.model.element_by_guid(record.source)
-            modified = record.modifier.apply(source, final_geometry)
-            if isinstance(final_geometry, Mesh) and not isinstance(modified, Mesh):
+            modified = record.modifier.apply(source, finalgeometry)
+            if isinstance(finalgeometry, Mesh) and not isinstance(modified, Mesh):
                 raise TypeError("A modifier applied to Mesh geometry should return a Mesh.")
-            if isinstance(final_geometry, Brep) and not isinstance(modified, Brep):
+            if isinstance(finalgeometry, Brep) and not isinstance(modified, Brep):
                 raise TypeError("A modifier applied to BRep geometry should return a BRep.")
-            final_geometry = modified
-        return final_geometry
+            finalgeometry = modified
+        return finalgeometry
 
     def compute_aabb(self, inflate: float = 1.0) -> Box:
         """Computes the Axis Aligned Bounding Box (AABB) of the geometry of the element.
@@ -892,7 +892,7 @@ class Element(Data):
 
         """
         self._features.append(feature)
-        self._invalidate_local_geometry()
+        self._invalidate_localgeometry()
 
     def remove_feature(self, feature: Feature) -> None:
         """Remove a feature and invalidate derived geometry.
@@ -904,15 +904,15 @@ class Element(Data):
 
         """
         self._features.remove(feature)
-        self._invalidate_local_geometry()
+        self._invalidate_localgeometry()
 
     def clear_features(self) -> None:
         """Remove all features and invalidate derived geometry."""
         if self._features:
             self._features.clear()
-            self._invalidate_local_geometry()
+            self._invalidate_localgeometry()
 
-    def _invalidate_local_geometry(self) -> None:
+    def _invalidate_localgeometry(self) -> None:
         """Invalidate feature-evaluated geometry and following stages."""
         model = getattr(self, "model", None)
         if model is None:

@@ -63,8 +63,8 @@ def test_model_clip_retains_independent_geometry_and_reports_discarded_elements(
     clipped, unchanged = clip.geometry
     assert isinstance(clipped, Mesh) and clipped.is_closed()
     assert clipped.aabb.zsize == pytest.approx(0.5)
-    assert crossing.final_geometry.aabb.zsize == pytest.approx(1.0)
-    assert unchanged is not behind.final_geometry
+    assert crossing.finalgeometry.aabb.zsize == pytest.approx(1.0)
+    assert unchanged is not behind.finalgeometry
     assert unchanged.aabb.frame.point.z == pytest.approx(-2.0)
 
 

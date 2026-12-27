@@ -15,14 +15,14 @@ MINIMUM_AREA = 0.01
 class BlockElement(Element):
     """Mesh element used by the standalone cross-vault examples."""
 
-    def compute_base_geometry(self) -> Mesh:
+    def compute_basegeometry(self) -> Mesh:
         geometry = self.geometry
         if not isinstance(geometry, Mesh):
             raise TypeError("BlockElement requires mesh geometry.")
         return geometry
 
     def compute_aabb(self, inflate: float = 1.0):
-        return self.final_geometry.aabb
+        return self.finalgeometry.aabb
 
 
 def build_cross_vault():

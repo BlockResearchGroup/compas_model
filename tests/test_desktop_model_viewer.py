@@ -121,7 +121,7 @@ def test_stock_viewer_insertion_rolls_back_on_invalid_model_geometry(desktop):
 
     class BrokenElement(MeshElement):
         @property
-        def final_geometry(self):
+        def finalgeometry(self):
             raise ValueError("Invalid element geometry")
 
     model = _model()
@@ -286,8 +286,8 @@ def test_definition_instances_open_in_stock_desktop_with_contacts(desktop, requi
         reopened_left = viewer.scene.object(left_occurrence.guid).element
         reopened_right = viewer.scene.object(right_occurrence.guid).element
         assert reopened_left.definition is reopened_right.definition is reopened.definition_by_guid(beam.guid)
-        assert reopened_left.final_geometry.volume == pytest.approx(3.8)
-        assert reopened_right.final_geometry.volume == pytest.approx(4.0)
+        assert reopened_left.finalgeometry.volume == pytest.approx(3.8)
+        assert reopened_right.finalgeometry.volume == pytest.approx(4.0)
         assert viewer._presenter.drawing.positions() == pytest.approx(expected_positions)
         contacts = viewer.scene.find_by_name("Contacts")
         (interface,) = [obj for obj in contacts.children if obj.record_guid == str(record.guid)]

@@ -80,10 +80,10 @@ class ElementDefinition(Data):
             A copy of the definition's computed source geometry.
 
         """
-        return self._base_geometry.copy()
+        return self._basegeometry.copy()
 
     @cached_property
-    def _base_geometry(self) -> ElementGeometry:
+    def _basegeometry(self) -> ElementGeometry:
         """Cache the source geometry shared by instances."""
         return self.compute_geometry()
 

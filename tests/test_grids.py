@@ -76,7 +76,7 @@ def test_grid_edits_expire_affected_contacts_and_preserve_authored_links():
     (unaffected,) = model.contact_records_between(c, d)
 
     prior_bvh = model.bvh
-    cached_geometry = c.final_geometry
+    cached_geometry = c.finalgeometry
     affected_guid = b.guid
     model.move_grid_mark(grid.guid, "u", "B", 1.5)
 
@@ -86,7 +86,7 @@ def test_grid_edits_expire_affected_contacts_and_preserve_authored_links():
     assert model.contact_records_between(a, b) == []
     assert model.interaction_records_between(a, b) == [authored]
     assert model.contact_records_between(c, d) == [unaffected]
-    assert c.final_geometry is cached_geometry
+    assert c.finalgeometry is cached_geometry
     assert affected not in model.contact_records()
 
 
@@ -102,14 +102,14 @@ def test_grid_placement_composes_with_parent_and_local_transformations():
         PrimitiveElement(Box(), transformation=Translation.from_vector([0, 2, 1])),
         parent=parent,
     )
-    assert list(box.final_geometry.centroid) == pytest.approx((103, 12, 1))
+    assert list(box.finalgeometry.centroid) == pytest.approx((103, 12, 1))
     model.move_grid_mark(grid.guid, "u", "B", 4)
-    assert list(box.final_geometry.centroid) == pytest.approx((104, 12, 1))
+    assert list(box.finalgeometry.centroid) == pytest.approx((104, 12, 1))
 
     model.set_grid_placement(box, grid.span(("B", "1", "L1"), ("A", "1", "L1")))
-    assert list(box.final_geometry.centroid) == pytest.approx((108, 8, 1))
+    assert list(box.finalgeometry.centroid) == pytest.approx((108, 8, 1))
     model.set_grid_placement(box, None)
-    assert list(box.final_geometry.centroid) == pytest.approx((104, 12, 1))
+    assert list(box.finalgeometry.centroid) == pytest.approx((104, 12, 1))
 
 
 def test_grid_placements_round_trip_copy_and_remove():
@@ -124,17 +124,17 @@ def test_grid_placements_round_trip_copy_and_remove():
         assert copied_box.frame.point.x == pytest.approx(4)
         assert box.frame.point.x == pytest.approx(3)
 
-        assert list(copied_box.final_geometry.centroid) == pytest.approx((4, 0, 0))
+        assert list(copied_box.finalgeometry.centroid) == pytest.approx((4, 0, 0))
         copied.remove_element(copied_box)
         copied.add_element(copied_box)
         assert copied.placement_of(copied_box) is None
-        assert list(copied_box.final_geometry.centroid) == pytest.approx((0, 0, 0))
+        assert list(copied_box.finalgeometry.centroid) == pytest.approx((0, 0, 0))
 
 
 def test_moving_far_end_of_a_span_preserves_its_start_placement_and_size():
     model = Model()
     grid = model.add_grid(Grid({"A": 0, "B": 3}, {"1": 0}, {"L1": 0}))
     box = model.add_element(PrimitiveElement(Box()), placement=grid.span(("A", "1", "L1"), ("B", "1", "L1")))
-    geometry = box.final_geometry
+    geometry = box.finalgeometry
     model.move_grid_mark(grid.guid, "u", "B", 4)
-    assert box.final_geometry is geometry
+    assert box.finalgeometry is geometry

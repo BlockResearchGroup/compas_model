@@ -18,8 +18,8 @@ def test_mesh_element_geometry_bounds_and_serialization():
     model = Model()
     model.add_element(element)
 
-    assert isinstance(element.local_geometry, Mesh)
-    assert element.base_geometry is not element.geometry
+    assert isinstance(element.localgeometry, Mesh)
+    assert element.basegeometry is not element.geometry
     assert element.aabb.xsize == pytest.approx(2)
     assert element.aabb.ysize == pytest.approx(4)
     assert element.aabb.zsize == pytest.approx(6)
@@ -58,7 +58,7 @@ def test_primitive_element_evaluates_to_mesh_and_serializes_primitive():
     model = Model()
     model.add_element(element)
 
-    assert isinstance(element.local_geometry, Mesh)
+    assert isinstance(element.localgeometry, Mesh)
     assert element.aabb.xsize == pytest.approx(2)
 
 
@@ -90,7 +90,7 @@ def test_brep_element_geometry_bounds_and_surface_mesh(require_brep):
     model = Model()
     model.add_element(element)
 
-    assert isinstance(element.local_geometry, Brep)
+    assert isinstance(element.localgeometry, Brep)
     assert isinstance(element.surface_mesh, Mesh)
     assert element.aabb.xsize == pytest.approx(2, abs=1e-6)
     assert element.point == [0, 0, 0]
