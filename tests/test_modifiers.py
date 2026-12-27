@@ -1,13 +1,11 @@
-from contextlib import nullcontext
-
 import pytest
 
-from compas import geometry
 from compas.data import json_dumps
 from compas.data import json_loads
 from compas.geometry import Box
 from compas.geometry import Brep
 from compas.geometry import Frame
+from compas.geometry import brep_json_context
 from compas_model.elements import BrepElement
 from compas_model.elements import MeshElement
 from compas_model.modifiers import BrepDifferenceModifier
@@ -95,8 +93,7 @@ def test_brep_difference_modifier_roundtrips_with_model(require_brep):
     target = model.add_element(BrepElement(Box(2, 2, 2).to_brep()))
     record = model.add_modifier(source, target, BrepDifferenceModifier())
 
-    json_context = getattr(geometry, "brep_json_context", None)
-    with nullcontext() if json_context is None else json_context(units="mm", backend="occ"):
+    with brep_json_context(units="mm"):
         restored = json_loads(json_dumps(model))
     restored_target = restored.element_by_guid(str(target.guid))
     restored_record = next(restored.modifier_records())
